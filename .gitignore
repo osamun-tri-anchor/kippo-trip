@@ -1,0 +1,17 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+
+# Dependencies & Build
+node_modules/
+npm-debug.log*
+_site/
+
+# Local secrets & private MCP configs (APIキー誤コミット防止)
+.env
+.env.*
+mcp-config.json
+*.local.json
+*.secret.json

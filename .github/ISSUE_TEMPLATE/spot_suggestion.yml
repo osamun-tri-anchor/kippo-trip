@@ -1,0 +1,42 @@
+name: ✨ おすすめ旅先エリアの提案
+description: Kippo Trip に追加したい温泉・神社・カフェ街・離島エリアを提案する
+title: "[スポット提案] "
+labels: ["enhancement", "destination"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Kippo Trip のおすすめ旅先辞書に追加してほしい素敵なエリアを教えてください！
+        プログラミング知識は不要です。メンテナーが確認して取り込みます。
+  - type: input
+    id: spot_name
+    attributes:
+      label: エリア・スポット名
+      placeholder: 例：城崎温泉・出石そばエリア / 尾道・生口島
+    validations:
+      required: true
+  - type: input
+    id: pref
+    attributes:
+      label: 都道府県
+      placeholder: 例：兵庫県
+    validations:
+      required: true
+  - type: checkboxes
+    id: tags
+    attributes:
+      label: 合う旅の気分・移動手段
+      options:
+        - label: ⛩️ 神社・パワースポット
+        - label: ♨️ 温泉・スパで癒やし
+        - label: ☕ カフェ・スイーツ巡り
+        - label: 🌊 海・自然の絶景
+        - label: ✈️ 空港からアクセスが良い
+        - label: ⛴️ フェリー・島旅におすすめ
+  - type: textarea
+    id: charm
+    attributes:
+      label: おすすめポイント・ときめきポイント
+      placeholder: 雑誌の紹介文のように、ここが素敵！というポイントを自由に書いてください。
+    validations:
+      required: true

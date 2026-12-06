@@ -1,0 +1,26 @@
+name: 🐛 不具合・計算の違和感の報告
+description: 画面表示の崩れ、方位や暦の計算結果の違和感、MCP連携のエラーなどを報告する
+title: "[不具合報告] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: どんな現象が起きましたか？
+      placeholder: 画面の表示や、方位・旅タイプ計算で気になった点を教えてください。
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 入力した条件（差し支えない範囲で）
+      placeholder: |
+        - 生年月日（例: 1995-05-01 ※仮の日付でも可）
+        - 出発エリア（例: 愛媛県今治市）
+        - 予定日・旅のスタイル（例: 2026-12-12 / 日帰り）
+        - 方角スタイル（伝統スタイル / 地図直感スタイル）
+  - type: input
+    id: env
+    attributes:
+      label: ご利用環境
+      placeholder: 例：iPhone Safari / Mac Chrome / Claude Desktop / Antigravity

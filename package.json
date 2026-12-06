@@ -1,0 +1,25 @@
+{
+  "name": "kippo-trip",
+  "version": "0.2.0",
+  "description": "Weekend lucky-direction travel guide & zero-dependency MCP server designed to pair with Google Maps Platform MCP.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "kippo-trip": "./bin/kippo-cli.mjs",
+    "kippo-trip-mcp": "./mcp/server.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "mcp": "node ./mcp/server.mjs",
+    "serve": "python3 -m http.server 8787"
+  },
+  "keywords": [
+    "google-maps",
+    "mcp",
+    "nine-star-ki",
+    "kyusei-kigaku",
+    "travel-planner",
+    "geodesic",
+    "open-source"
+  ]
+}
