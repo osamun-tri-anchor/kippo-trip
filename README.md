@@ -4,9 +4,12 @@
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-18687a.svg)](./package.json)
 [![MCP Compatible](https://img.shields.io/badge/MCP-stdio%20%2B%20Google%20Maps%20MCP-876627.svg)](./docs/google-maps-mcp-guide.md)
 [![Accessibility](https://img.shields.io/badge/A11y-WCAG%20AAA%20%2F%20CUD-323a46.svg)](./tests/a11y.test.mjs)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-b84b39.svg)](https://osamun-tri-anchor.github.io/kippo-trip/)
 
 > **「次の休み、どこ行こう？」に心地よい追い風を。**  
 > 旅行雑誌をめくるような体験で吉方位エリアとご褒美旅プランが見つかる、**完全0円運営・外部依存ゼロ**のおでかけコンパス ＆ **Google Maps Platform 公式 MCP 連携サーバー**。
+>
+> 👉 **🌐 今すぐブラウザで試す（完全無料・インストール不要）**：**https://osamun-tri-anchor.github.io/kippo-trip/**
 
 ---
 
@@ -87,7 +90,7 @@ node bin/kippo-cli.mjs --birth 1997-05-15 --date 2026-12-12 --origin 今治 --tr
 ```
 
 ### GitHub Pages での無料公開
-リポジトリを GitHub へプッシュし、`Settings > Pages > Source` で **GitHub Actions** を選ぶだけで、同梱の `.github/workflows/pages.yml` により無料Webアプリが自動公開されます。
+リポジトリを Fork / Push し、`Settings > Pages > Source` で **`Deploy from a branch`（`main` / `/ (root)`）** を選ぶだけで、ビルド不要のまま無料Webアプリとして公開されます。
 
 ---
 

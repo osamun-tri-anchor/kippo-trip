@@ -4,6 +4,11 @@
   "description": "Weekend lucky-direction travel guide & zero-dependency MCP server designed to pair with Google Maps Platform MCP.",
   "type": "module",
   "license": "MIT",
+  "homepage": "https://osamun-tri-anchor.github.io/kippo-trip/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/osamun-tri-anchor/kippo-trip.git"
+  },
   "bin": {
     "kippo-trip": "./bin/kippo-cli.mjs",
     "kippo-trip-mcp": "./mcp/server.mjs"
