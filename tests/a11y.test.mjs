@@ -68,3 +68,31 @@ test('色だけに依存しない多重手がかり（線種・斜線模様・�
   assert.ok(css.includes('repeating-linear-gradient'), 'Missing stripe gradient for rest tier');
   assert.ok(css.includes('.map-sector-pill'), 'Missing on-map sector pill styles');
 });
+
+test('脱AI-slop統一エディトリアル規範（装飾絵文字ゼロ・999pxピルゼロ・box-shadowカード積層ゼロ・基本文字AAA準拠）', () => {
+  const css = fs.readFileSync(cssPath, 'utf8');
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const appJs = fs.readFileSync(path.join(__dirname, '../src/ui/app.js'), 'utf8');
+
+  assert.doesNotMatch(css, /border-radius\s*:\s*999px/);
+  assert.doesNotMatch(css, /box-shadow\s*:/);
+
+  const uiEmojiRe = /(?!↗)\p{Extended_Pictographic}/u;
+  assert.equal(uiEmojiRe.test(html), false, 'index.html should not contain decorative UI emojis');
+  assert.equal(uiEmojiRe.test(appJs), false, 'src/ui/app.js should not contain decorative UI emojis');
+
+  const paper = extractCssVar(css, '--bg-paper');
+  const warm = extractCssVar(css, '--bg-warm-tint');
+  const navy = extractCssVar(css, '--bg-navy');
+  const inkMain = extractCssVar(css, '--ink-main');
+  const inkSec = extractCssVar(css, '--ink-secondary');
+  const eyebrow = extractCssVar(css, '--ink-eyebrow');
+  const onNavy = extractCssVar(css, '--ink-on-navy');
+
+  for (const bg of [paper, warm]) {
+    assert.ok(contrastRatio(inkMain, bg) >= 7.0);
+    assert.ok(contrastRatio(inkSec, bg) >= 7.0);
+    assert.ok(contrastRatio(eyebrow, bg) >= 7.0);
+  }
+  assert.ok(contrastRatio(onNavy, navy) >= 7.0);
+});

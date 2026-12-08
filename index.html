@@ -7,255 +7,280 @@
   <meta name="description" content="自宅エリア・郵便番号・現在地から、次の休日に追い風が吹く開運エリアとおすすめ旅先がわかるオープンソースのおでかけガイド。飛行機・車・船・電車すべて対応。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Shippori+Mincho:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="./styles/main.css?v=4">
+  <link rel="stylesheet" href="./styles/main.css?v=5">
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <p class="magazine-issue">WEEKEND COMPASS &amp; RETREAT GUIDE</p>
-      <h1 class="brand-title">Kippo Trip <span class="brand-sub">きっぽうトリップ</span></h1>
-      <p class="brand-lead">「次の休み、どこ行こう？」に心地よい追い風を。お住まいの街から、あなたにぴったりのご褒美旅エリアを見つけます。</p>
+  <header class="masthead">
+    <div class="container masthead-meta">
+      <span class="meta-label">WEEKEND COMPASS &amp; RETREAT ALMANAC</span>
+      <a class="meta-sister-link" href="https://osamun-tri-anchor.github.io/kippo-days/" target="_blank" rel="noopener noreferrer">
+        SISTER ALMANAC · KIPPO DAYS ↗
+      </a>
+    </div>
+    <div class="container masthead-center">
+      <h1 class="brand-wordmark">
+        KIPPO TRIP
+        <span class="brand-ruby">きっぽうトリップ — 吉方位ご褒美旅の編集暦</span>
+      </h1>
+      <p class="brand-statement">「次の休み、どこ行こう？」に心地よい追い風を。お住まいの街から、あなたにぴったりのご褒美旅エリアを見つけます。</p>
     </div>
   </header>
 
-  <main class="page-main">
-    <section class="planner-panel" aria-labelledby="planner-heading">
-      <div class="section-header">
-        <span class="eyebrow">STEP 1</span>
-        <h2 id="planner-heading">旅の条件をえらぶ</h2>
-        <p class="privacy-note">※生年月日や出発エリアはお使いのブラウザ内だけで計算・保存されます（番地までの入力は不要です。7桁の郵便番号検索を使ったときのみ、無料の公開静的データから該当市区町村名を取得します）。</p>
-      </div>
-
-      <form id="trip-form" class="trip-form">
-        <fieldset class="origin-fieldset">
-          <legend class="field-label">出発する場所（お住まいの市区町村・郵便番号・現在地）</legend>
-
-          <div class="origin-status-bar">
-            <div class="origin-current-info">
-              <span class="origin-pin-badge">🏠 現在の起点</span>
-              <strong id="current-origin-label" class="origin-current-name">東京都千代田区（東京駅エリア）</strong>
-              <span id="current-origin-coords" class="origin-coords-sub"></span>
-            </div>
-            <div class="origin-save-actions">
-              <button type="button" id="save-home-btn" class="secondary-btn">⭐ いつもの出発地に保存</button>
-              <button type="button" id="clear-home-btn" class="text-link-btn" hidden>保存を解除</button>
-            </div>
+  <main class="editorial-main">
+    <!-- BAND 01: JOURNEY CONDITIONS (FULL-BLEED PARCHMENT BAND) -->
+    <section class="planner-band" aria-labelledby="planner-heading">
+      <div class="container">
+        <div class="band-header">
+          <div>
+            <p class="section-index">01 / JOURNEY CONDITIONS</p>
+            <h2 id="planner-heading" class="section-title">旅の条件をえらぶ</h2>
           </div>
-
-          <div class="origin-picker-grid">
-            <div class="field-group">
-              <label for="pref-select" class="field-label-sm">① 都道府県から選ぶ</label>
-              <select id="pref-select" name="prefId"></select>
-            </div>
-
-            <div class="field-group">
-              <label for="muni-select" class="field-label-sm">市区町村・島を選ぶ（全国1,916自治体）</label>
-              <select id="muni-select" name="muniId"></select>
-            </div>
-
-            <div class="field-group origin-search-group">
-              <label for="origin-search-input" class="field-label-sm">② 郵便番号（7桁）または地名・かな検索</label>
-              <div class="search-inline-row">
-                <input
-                  type="search"
-                  id="origin-search-input"
-                  placeholder="例: 794-0015 / 今治 / いしがき / 小豆島"
-                  aria-describedby="origin-search-status"
-                >
-                <button type="button" id="origin-search-btn" class="secondary-btn">検索</button>
-              </div>
-              <p id="origin-search-status" class="origin-feedback" role="status" aria-live="polite"></p>
-              <div id="origin-search-results" class="search-candidates" hidden></div>
-            </div>
-          </div>
-
-          <div class="origin-quick-actions">
-            <button type="button" id="use-geolocation-btn" class="secondary-btn">📍 いまいる現在地を使う</button>
-            <button type="button" id="map-pick-mode-btn" class="secondary-btn" aria-pressed="false">🎯 地図をタップして微調整</button>
-
-            <details class="station-presets-disclosure">
-              <summary>主要ターミナル駅から選ぶ</summary>
-              <div id="station-chips-container" class="station-chips"></div>
-            </details>
-          </div>
-        </fieldset>
-
-        <div class="form-grid">
-          <div class="field-group">
-            <label for="birth-date" class="field-label">生年月日</label>
-            <input type="date" id="birth-date" name="birthDate" value="1997-05-15" min="1920-01-01" required>
-          </div>
-
-          <div class="field-group">
-            <label for="travel-date" class="field-label">お出かけ予定日</label>
-            <input type="date" id="travel-date" name="travelDate" required>
-          </div>
-
-          <div class="field-group">
-            <label for="distance-band" class="field-label">距離感の目安</label>
-            <select id="distance-band" name="distanceBand">
-              <option value="short">気軽におでかけ（20〜60km）</option>
-              <option value="medium" selected>しっかり開運旅（60〜180km）</option>
-              <option value="long">遠くへご褒美旅（150〜380km）</option>
-              <option value="flight_long">✈️ 空の旅・全国リゾート（300〜2,200km）</option>
-            </select>
-          </div>
+          <p class="privacy-note">生年月日や出発エリアはお使いのブラウザ内だけで計算・保存されます（番地までの入力は不要です。7桁の郵便番号検索を使ったときのみ、無料の公開静的データから該当市区町村名を取得します）。</p>
         </div>
 
-        <fieldset class="choice-fieldset">
-          <legend class="field-label">主な移動手段</legend>
-          <div class="transport-mode-row" id="transport-mode-container"></div>
-        </fieldset>
+        <form id="trip-form" class="trip-form">
+          <fieldset class="origin-fieldset">
+            <legend class="field-kicker">出発する場所（お住まいの市区町村・郵便番号・現在地）</legend>
 
-        <fieldset class="choice-fieldset">
-          <legend class="field-label">旅のスタイル</legend>
-          <div class="trip-style-row">
-            <label class="choice-card">
-              <input type="radio" name="tripStyle" value="daytrip" checked>
-              <span class="choice-content">
-                <span class="choice-title">☀️ 日帰りおでかけ</span>
-                <span class="choice-desc">その日の気分とリズムに合う軽やかな方角をチェック</span>
-              </span>
-            </label>
-            <label class="choice-card">
-              <input type="radio" name="tripStyle" value="overnight">
-              <span class="choice-content">
-                <span class="choice-title">🧳 お泊まりご褒美旅（1泊〜）</span>
-                <span class="choice-desc">月全体の流れに寄り添う、じっくり充電できる方角をチェック</span>
-              </span>
-            </label>
-          </div>
-        </fieldset>
+            <div class="origin-status-bar">
+              <div class="origin-current-info">
+                <span class="origin-pin-badge">ORIGIN</span>
+                <strong id="current-origin-label" class="origin-current-name">東京都千代田区（東京駅エリア）</strong>
+                <span id="current-origin-coords" class="origin-coords-sub"></span>
+              </div>
+              <div class="origin-save-actions">
+                <button type="button" id="save-home-btn" class="secondary-btn">いつもの出発地に保存</button>
+                <button type="button" id="clear-home-btn" class="text-link-btn" hidden>保存を解除</button>
+              </div>
+            </div>
 
-        <fieldset class="choice-fieldset">
-          <legend class="field-label">今回の旅の気分（いくつでも）</legend>
-          <div id="mood-tags-container" class="mood-chips"></div>
-        </fieldset>
+            <div class="origin-picker-grid">
+              <div class="field-group">
+                <label for="pref-select" class="field-label-sm">都道府県から選ぶ</label>
+                <select id="pref-select" name="prefId"></select>
+              </div>
 
-        <div class="settings-disclosures">
-          <details class="style-disclosure">
-            <summary>方角の見かた（スタイル）を変える</summary>
-            <div class="disclosure-body">
-              <p class="disclosure-intro">むずかしい設定は不要です。しっくりくる見かたをどちらか選べます。</p>
-              <div class="preset-grid" id="compass-preset-container"></div>
+              <div class="field-group">
+                <label for="muni-select" class="field-label-sm">市区町村・島を選ぶ（全国1,916自治体）</label>
+                <select id="muni-select" name="muniId"></select>
+              </div>
 
-              <details class="advanced-disclosure">
-                <summary>細かく調整する（こだわり派の方向け）</summary>
-                <div class="advanced-grid">
-                  <div class="field-group">
-                    <label for="north-ref" class="field-label">北の基準</label>
-                    <select id="north-ref" name="northReference">
-                      <option value="magnetic" selected>コンパス基準（磁北・西偏補正あり）</option>
-                      <option value="true">地図の真上基準（真北）</option>
-                    </select>
-                  </div>
-                  <div class="field-group">
-                    <label for="sector-split" class="field-label">角度の区切り方</label>
-                    <select id="sector-split" name="sectorSplit">
-                      <option value="30_60" selected>東西南北30°・ななめ60°（伝統バランス）</option>
-                      <option value="equal_45">8つの方角を45°ずつ均等に分ける</option>
-                    </select>
-                  </div>
-                  <div class="field-group">
-                    <label for="line-type" class="field-label">地図上の線の引き方</label>
-                    <select id="line-type" name="lineType">
-                      <option value="geodesic" selected>地球の丸みに沿うルート（球面）</option>
-                      <option value="rhumb">平面地図でまっすぐなルート</option>
-                    </select>
-                  </div>
+              <div class="field-group origin-search-group">
+                <label for="origin-search-input" class="field-label-sm">郵便番号（7桁）または地名・かな検索</label>
+                <div class="search-inline-row">
+                  <input
+                    type="search"
+                    id="origin-search-input"
+                    placeholder="例: 794-0015 / 今治 / いしがき / 小豆島"
+                    aria-describedby="origin-search-status"
+                  >
+                  <button type="button" id="origin-search-btn" class="secondary-btn">検索</button>
                 </div>
+                <p id="origin-search-status" class="origin-feedback" role="status" aria-live="polite"></p>
+                <div id="origin-search-results" class="search-candidates" hidden></div>
+              </div>
+            </div>
+
+            <div class="origin-quick-actions">
+              <button type="button" id="use-geolocation-btn" class="secondary-btn">いまいる現在地を使う</button>
+              <button type="button" id="map-pick-mode-btn" class="secondary-btn" aria-pressed="false">地図をタップして微調整</button>
+
+              <details class="station-presets-disclosure">
+                <summary>主要ターミナル駅から選ぶ</summary>
+                <div id="station-chips-container" class="station-chips"></div>
               </details>
             </div>
-          </details>
-        </div>
+          </fieldset>
 
-        <div class="submit-row">
-          <button type="submit" class="primary-btn">✨ 開運エリアと旅先を見つける</button>
-        </div>
-      </form>
-    </section>
-
-    <section id="result-overview" class="result-overview" aria-labelledby="overview-heading">
-      <div class="section-header">
-        <span class="eyebrow">YOUR TRAVEL COMPASS</span>
-        <h2 id="overview-heading">あなたの旅タイプと、この日の追い風</h2>
-      </div>
-
-      <div id="person-banner" class="person-banner"></div>
-
-      <div class="map-and-summary">
-        <div class="map-column">
-          <div class="map-toolbar">
-            <div class="map-legend" aria-label="地図のカラーと模様ガイド">
-              <span class="legend-item legend-best">✨ いちおし（太実線）</span>
-              <span class="legend-item legend-good">🌿 追い風（実線）</span>
-              <span class="legend-item legend-neutral">☕ ふだん通り（破線）</span>
-              <span class="legend-item legend-rest">🌙 お休み（斜線模様）</span>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="birth-date" class="field-label">生年月日</label>
+              <input type="date" id="birth-date" name="birthDate" value="1997-05-15" min="1920-01-01" required>
             </div>
-            <label class="vision-toggle">
-              <input type="checkbox" id="high-vision-toggle">
-              <span>👁️ くっきり表示（色覚サポート）</span>
-            </label>
+
+            <div class="field-group">
+              <label for="travel-date" class="field-label">お出かけ予定日</label>
+              <input type="date" id="travel-date" name="travelDate" required>
+            </div>
+
+            <div class="field-group">
+              <label for="distance-band" class="field-label">距離感の目安</label>
+              <select id="distance-band" name="distanceBand">
+                <option value="short">気軽におでかけ（20〜60km）</option>
+                <option value="medium" selected>しっかり開運旅（60〜180km）</option>
+                <option value="long">遠くへご褒美旅（150〜380km）</option>
+                <option value="flight_long">空の旅・全国リゾート（300〜2,200km）</option>
+              </select>
+            </div>
           </div>
-          <p id="map-pick-banner" class="map-pick-banner" hidden>
-            🎯 地図上の「自宅のあたり・最寄りIC・港」などをタップすると、そこが出発地点になります（白い起点ピンはドラッグでも動かせます）
-          </p>
-          <div id="map-canvas" class="map-canvas" role="region" aria-label="開運おでかけエリアマップ"></div>
-          <p id="map-caption" class="map-caption"></p>
+
+          <fieldset class="choice-fieldset">
+            <legend class="field-kicker">主な移動手段</legend>
+            <div class="transport-mode-row" id="transport-mode-container"></div>
+          </fieldset>
+
+          <fieldset class="choice-fieldset">
+            <legend class="field-kicker">旅のスタイル</legend>
+            <div class="trip-style-row">
+              <label class="choice-card">
+                <input type="radio" name="tripStyle" value="daytrip" checked>
+                <span class="choice-content">
+                  <span class="choice-title">日帰りおでかけ</span>
+                  <span class="choice-desc">その日の気分とリズムに合う軽やかな方角をチェック</span>
+                </span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="tripStyle" value="overnight">
+                <span class="choice-content">
+                  <span class="choice-title">お泊まりご褒美旅（1泊〜）</span>
+                  <span class="choice-desc">月全体の流れに寄り添う、じっくり充電できる方角をチェック</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="choice-fieldset">
+            <legend class="field-kicker">今回の旅の気分（いくつでも）</legend>
+            <div id="mood-tags-container" class="mood-chips"></div>
+          </fieldset>
+
+          <div class="settings-disclosures">
+            <details class="style-disclosure">
+              <summary>方角の見かた（スタイル）を変える</summary>
+              <div class="disclosure-body">
+                <p class="disclosure-intro">むずかしい設定は不要です。しっくりくる見かたをどちらか選べます。</p>
+                <div class="preset-grid" id="compass-preset-container"></div>
+
+                <details class="advanced-disclosure">
+                  <summary>細かく調整する（こだわり派の方向け）</summary>
+                  <div class="advanced-grid">
+                    <div class="field-group">
+                      <label for="north-ref" class="field-label">北の基準</label>
+                      <select id="north-ref" name="northReference">
+                        <option value="magnetic" selected>コンパス基準（磁北・西偏補正あり）</option>
+                        <option value="true">地図の真上基準（真北）</option>
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="sector-split" class="field-label">角度の区切り方</label>
+                      <select id="sector-split" name="sectorSplit">
+                        <option value="30_60" selected>東西南北30°・ななめ60°（伝統バランス）</option>
+                        <option value="equal_45">8つの方角を45°ずつ均等に分ける</option>
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="line-type" class="field-label">地図上の線の引き方</label>
+                      <select id="line-type" name="lineType">
+                        <option value="geodesic" selected>地球の丸みに沿うルート（球面）</option>
+                        <option value="rhumb">平面地図でまっすぐなルート</option>
+                      </select>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </details>
+          </div>
+
+          <div class="submit-row">
+            <button type="submit" class="primary-btn">開運エリアと旅先を見つける</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- BAND 02: YOUR TRAVEL COMPASS (PAPER BAND) -->
+    <section id="result-overview" class="editorial-band" aria-labelledby="overview-heading">
+      <div class="container">
+        <div class="band-header band-header-stack">
+          <p class="section-index">02 / YOUR TRAVEL COMPASS</p>
+          <h2 id="overview-heading" class="section-title">あなたの旅タイプと、この日の追い風</h2>
         </div>
 
-        <div class="directions-column">
-          <h3 class="sub-heading">8つの方角ガイド</h3>
-          <div id="direction-cards" class="direction-list"></div>
+        <div id="person-banner" class="person-banner"></div>
+
+        <div class="map-and-summary">
+          <div class="map-column">
+            <div class="map-toolbar">
+              <div class="map-legend" aria-label="地図のカラーと模様ガイド">
+                <span class="legend-item legend-best"><span aria-hidden="true">◆</span> いちおし（太実線）</span>
+                <span class="legend-item legend-good"><span aria-hidden="true">◇</span> 追い風（実線）</span>
+                <span class="legend-item legend-neutral"><span aria-hidden="true">●</span> ふだん通り（破線）</span>
+                <span class="legend-item legend-rest"><span aria-hidden="true">▤</span> お休み（斜線模様）</span>
+              </div>
+              <label class="vision-toggle">
+                <input type="checkbox" id="high-vision-toggle">
+                <span>くっきり表示（色覚サポート）</span>
+              </label>
+            </div>
+            <p id="map-pick-banner" class="map-pick-banner" hidden>
+              地図上の「自宅のあたり・最寄りIC・港」などをタップすると、そこが出発地点になります（中央の ◎ ピンはドラッグでも動かせます）
+            </p>
+            <div id="map-canvas" class="map-canvas" role="region" aria-label="開運おでかけエリアマップ"></div>
+            <p id="map-caption" class="map-caption"></p>
+          </div>
+
+          <div class="directions-column">
+            <p class="pane-kicker">EIGHT DIRECTIONS</p>
+            <h3 class="sub-heading">8つの方角ガイド</h3>
+            <div id="direction-cards" class="direction-list"></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="spots-section" aria-labelledby="spots-heading">
-      <div class="section-header">
-        <span class="eyebrow">RECOMMENDED DESTINATIONS</span>
-        <h2 id="spots-heading">開運エリアで行ける、ときめくおでかけ先</h2>
-        <p id="spots-lead" class="spots-lead"></p>
-      </div>
+    <!-- BAND 03: RECOMMENDED DESTINATIONS -->
+    <section class="editorial-band band-ruled" aria-labelledby="spots-heading">
+      <div class="container">
+        <div class="band-header band-header-stack">
+          <p class="section-index">03 / RECOMMENDED DESTINATIONS</p>
+          <h2 id="spots-heading" class="section-title">開運エリアで行ける、ときめくおでかけ先</h2>
+          <p id="spots-lead" class="spots-lead"></p>
+        </div>
 
-      <div id="spots-grid" class="spots-grid"></div>
+        <div id="spots-grid" class="spots-grid"></div>
+      </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <p>Kippo Trip — Open Source Lucky Direction &amp; Google Maps MCP Travel Guide (MIT License)</p>
+  <footer class="colophon">
+    <div class="container colophon-inner">
+      <p class="colophon-brand">KIPPO TRIP — Open Source Lucky Direction &amp; Google Maps MCP Travel Guide (MIT License)</p>
+      <p class="colophon-links">
+        姉妹 OSS：<a href="https://osamun-tri-anchor.github.io/kippo-days/" target="_blank" rel="noopener noreferrer">Kippo Days（スーパーラッキーデー編集暦）↗</a>
+      </p>
+    </div>
   </footer>
 
   <dialog id="itinerary-dialog" class="itinerary-dialog" closedby="any" aria-labelledby="dialog-title">
     <div class="dialog-inner">
       <header class="dialog-header">
         <div>
-          <p class="eyebrow">GOOGLE MAPS × AI CONCIERGE</p>
-          <h2 id="dialog-title">AI旅のしおりオーダーシート</h2>
+          <p class="section-index">GOOGLE MAPS &times; AI CONCIERGE</p>
+          <h2 id="dialog-title" class="dialog-title">AI 旅のしおりオーダーシート</h2>
         </div>
         <form method="dialog">
-          <button type="submit" class="icon-close-btn" value="close" aria-label="閉じる">✕</button>
+          <button type="submit" class="icon-close-btn" value="close" aria-label="閉じる">&times;</button>
         </form>
       </header>
 
       <p class="dialog-desc">
-        海上を避けた実在の街・島データと移動手段の条件を詰め込みました。下のボタンでコピーして、<strong>Google Maps 連携対応のAI（Gemini / Claude / Antigravity 等）</strong>に貼り付けるだけで、ルート所要時間・天気・最新口コミつきの「旅のしおり」が完成します。
+        海上を避けた実在の街・島データと移動手段の条件を詰め込みました。下のボタンでコピーして、<strong>Google Maps 連携対応の AI（Gemini / Claude / Antigravity 等）</strong>に貼り付けるだけで、ルート所要時間・天気・最新口コミつきの「旅のしおり」が完成します。
       </p>
 
       <div class="prompt-box-wrap">
-        <label for="generated-prompt" class="field-label">AIに貼り付けるオーダー文</label>
+        <label for="generated-prompt" class="field-kicker">AI に貼り付けるオーダー文</label>
         <textarea id="generated-prompt" class="prompt-textarea" rows="12" readonly></textarea>
       </div>
 
       <div class="dialog-actions">
-        <button type="button" id="copy-prompt-btn" class="primary-btn">📋 オーダー文をコピーする</button>
+        <button type="button" id="copy-prompt-btn" class="primary-btn">オーダー文をコピーする</button>
         <span id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></span>
       </div>
 
       <details class="mcp-json-disclosure">
-        <summary>開発者・MCP連携用の構造化データ（JSON）を見る</summary>
+        <summary>開発者・MCP 連携用の構造化データ（JSON）を見る</summary>
         <figure class="code-figure">
           <figcaption id="mcp-json-caption">Google Maps MCP ブリッジ入力ペイロード</figcaption>
           <pre id="generated-mcp-json" role="region" aria-labelledby="mcp-json-caption" tabindex="0"><code></code></pre>
@@ -265,6 +290,6 @@
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="./src/ui/app.js?v=4"></script>
+  <script type="module" src="./src/ui/app.js?v=5"></script>
 </body>
 </html>

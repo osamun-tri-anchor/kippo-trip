@@ -24,6 +24,20 @@ import { buildGoogleMapsMcpBridgePayload } from '../../mcp/maps-prompt-bridge.js
 
 const SAVED_ORIGIN_STORAGE_KEY = 'kippo_trip_saved_origin_v1';
 
+/** コアデータ由来の装飾絵文字をUI表示時のみ取り除き、編集誌トーンへ統一する */
+function stripUiEmoji(text) {
+  return String(text || '')
+    .replace(/\p{Extended_Pictographic}[\uFE0E\uFE0F]?\s*/gu, '')
+    .trim();
+}
+
+function getTierMark(tier) {
+  if (tier === 'best') return '◆';
+  if (tier === 'good') return '◇';
+  if (tier === 'neutral') return '●';
+  return '▤';
+}
+
 /** 次の土曜日のYYYY-MM-DD文字列を算出 */
 function getUpcomingSaturdayIso() {
   const now = new Date();
@@ -109,7 +123,7 @@ function updateSavedOriginUiState() {
     saveBtn.textContent = '✓ いつもの出発地（保存済み）';
     clearBtn.hidden = false;
   } else {
-    saveBtn.textContent = '⭐ いつもの出発地に保存';
+    saveBtn.textContent = 'いつもの出発地に保存';
     clearBtn.hidden = !saved;
   }
 }
@@ -155,8 +169,8 @@ function setMapPickMode(enabled) {
 
   btn.setAttribute('aria-pressed', state.mapPickMode ? 'true' : 'false');
   btn.textContent = state.mapPickMode
-    ? '🎯 地図タップ待機中（キャンセル）'
-    : '🎯 地図をタップして微調整';
+    ? '地図タップ待機中（キャンセル）'
+    : '地図をタップして微調整';
   banner.hidden = !state.mapPickMode;
   mapEl.dataset.pickMode = state.mapPickMode ? 'true' : 'false';
 }
@@ -265,7 +279,7 @@ async function handleOriginSearch() {
   // 2) 地名・ひらがな・駅名のローカル検索（通信ゼロ・完全無料）
   const stationMatches = DEPARTURE_PRESETS.filter((st) => st.name.includes(rawQuery)).map(
     (st) => ({
-      label: `🚉 ${st.name}（${st.region}）`,
+      label: `${st.name}（${st.region}）`,
       origin: { name: st.name, lat: st.lat, lng: st.lng, pid: null, muniId: '' },
     })
   );
@@ -461,7 +475,7 @@ function initOriginControls() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'candidate-pill-btn';
-    btn.textContent = `🚉 ${st.name}`;
+    btn.textContent = st.name;
     btn.addEventListener('click', () => {
       const nearest = findNearestMunicipality(st.lat, st.lng);
       setOrigin(
@@ -487,7 +501,7 @@ function initOriginControls() {
       );
       updateSavedOriginUiState();
       document.getElementById('origin-search-status').textContent =
-        '⭐ このブラウザ内に「いつもの出発地」として保存しました（外部送信されません）';
+        'このブラウザ内に「いつもの出発地」として保存しました（外部送信されません）';
     } catch {
       document.getElementById('origin-search-status').textContent =
         'ブラウザの設定により保存できませんでした。';
@@ -543,7 +557,7 @@ function initFormControls() {
 
     const title = document.createElement('span');
     title.className = 'choice-title';
-    title.textContent = mode.label;
+    title.textContent = stripUiEmoji(mode.label);
 
     const desc = document.createElement('span');
     desc.className = 'choice-desc';
@@ -568,7 +582,7 @@ function initFormControls() {
     }
 
     const span = document.createElement('span');
-    span.textContent = mood.label;
+    span.textContent = stripUiEmoji(mood.label);
 
     label.append(checkbox, span);
     moodContainer.appendChild(label);
@@ -592,7 +606,7 @@ function initFormControls() {
 
     const title = document.createElement('span');
     title.className = 'choice-title';
-    title.textContent = preset.title;
+    title.textContent = stripUiEmoji(preset.title);
 
     const desc = document.createElement('span');
     desc.className = 'choice-desc';
@@ -718,7 +732,7 @@ function renderPersonBanner(evaluation, origin, transportMode) {
   const container = document.getElementById('person-banner');
   container.replaceChildren();
 
-  const transportLabel = (TRANSPORT_MODES[transportMode] || TRANSPORT_MODES.car).label;
+  const transportLabel = stripUiEmoji((TRANSPORT_MODES[transportMode] || TRANSPORT_MODES.car).label);
 
   const badge = document.createElement('p');
   badge.className = 'person-type-badge';
@@ -823,41 +837,41 @@ function ensureSvgPatterns(svgEl) {
 function getTierColors(tier, highVision = false) {
   if (tier === 'best') {
     return {
-      stroke: '#b8432a',
-      fill: '#e05a3f',
-      fillOpacity: highVision ? 0.46 : 0.35,
+      stroke: '#7f253b',
+      fill: '#a63a53',
+      fillOpacity: highVision ? 0.44 : 0.32,
       weight: highVision ? 3.8 : 2.8,
       dashArray: null,
-      icon: '✨',
+      icon: '◆',
     };
   }
   if (tier === 'good') {
     return {
-      stroke: '#18687a',
+      stroke: '#175d6e',
       fill: highVision ? 'url(#kippo-good-dots)' : '#1d7a8f',
-      fillOpacity: highVision ? 1 : 0.3,
+      fillOpacity: highVision ? 1 : 0.28,
       weight: highVision ? 3.2 : 2.4,
       dashArray: null,
-      icon: '🌿',
+      icon: '◇',
     };
   }
   if (tier === 'neutral') {
     return {
-      stroke: '#876627',
-      fill: '#e6b450',
-      fillOpacity: highVision ? 0.36 : 0.24,
+      stroke: '#7a5310',
+      fill: '#d4a64a',
+      fillOpacity: highVision ? 0.34 : 0.22,
       weight: highVision ? 2.6 : 2.0,
       dashArray: '8 5',
-      icon: '☕',
+      icon: '●',
     };
   }
   return {
-    stroke: '#475263',
+    stroke: '#4f5968',
     fill: highVision ? 'url(#kippo-rest-hatch-strong)' : 'url(#kippo-rest-hatch)',
     fillOpacity: 1,
     weight: highVision ? 2.6 : 1.9,
     dashArray: '3 5',
-    icon: '🌙',
+    icon: '▤',
   };
 }
 
@@ -893,7 +907,7 @@ function renderMap(
       : '地図の真北基準';
   const splitLabel =
     geoOptions.sectorSplit === '30_60' ? '東西南北30°・ななめ60°' : '8方位45°均等';
-  captionEl.textContent = `起点：${origin.name} ／ 表示スタイル：${styleLabel}・${splitLabel}（中央の🏠ピンをドラッグして起点を微調整できます）`;
+  captionEl.textContent = `起点：${origin.name} ／ 表示スタイル：${styleLabel}・${splitLabel}（中央の ◎ ピンをドラッグして起点を微調整できます）`;
 
   if (typeof window.L !== 'undefined') {
     if (!state.leafletMap) {
@@ -958,7 +972,10 @@ function renderMap(
         }
       });
       poly.bindPopup(
-        createPopupElement(`${dInfo.label}：${dInfo.badge}`, dInfo.headline)
+        createPopupElement(
+          `${dInfo.label}：${getTierMark(dInfo.tier)} ${stripUiEmoji(dInfo.badge)}`,
+          dInfo.headline
+        )
       );
       poly.addTo(state.leafletLayerGroup);
 
@@ -1002,7 +1019,10 @@ function renderMap(
         keyboard: false,
       });
       labelMarker.bindPopup(
-        createPopupElement(`${dInfo.label}：${dInfo.badge}`, dInfo.headline)
+        createPopupElement(
+          `${dInfo.label}：${getTierMark(dInfo.tier)} ${stripUiEmoji(dInfo.badge)}`,
+          dInfo.headline
+        )
       );
       labelMarker.addTo(state.leafletLayerGroup);
     }
@@ -1013,7 +1033,7 @@ function renderMap(
     // ドラッグ可能な出発地（自宅／起点）ピン
     const homePinEl = document.createElement('span');
     homePinEl.className = 'home-origin-pin';
-    homePinEl.textContent = '🏠';
+    homePinEl.textContent = '◎';
 
     const originMarker = window.L.marker([origin.lat, origin.lng], {
       draggable: true,
@@ -1037,7 +1057,7 @@ function renderMap(
 
     // おすすめスポットピン
     for (const item of matchedSpots) {
-      const markerColor = item.direction.tier === 'best' ? '#b8432a' : '#18687a';
+      const markerColor = item.direction.tier === 'best' ? '#7f253b' : '#175d6e';
       const spotMarker = window.L.circleMarker([item.spot.lat, item.spot.lng], {
         radius: item.direction.tier === 'best' ? 8 : 6.5,
         color: '#ffffff',
@@ -1118,7 +1138,7 @@ function renderSvgFallbackCompass(container, origin, evaluation, sectors) {
     text.setAttribute('dominant-baseline', 'central');
     text.setAttribute('font-size', '11.5');
     text.setAttribute('font-weight', '700');
-    text.setAttribute('fill', '#2d2520');
+    text.setAttribute('fill', '#181d29');
     text.textContent = `${style.icon}${dInfo.label}`;
     svg.appendChild(text);
   }
@@ -1127,7 +1147,7 @@ function renderSvgFallbackCompass(container, origin, evaluation, sectors) {
   centerDot.setAttribute('cx', String(cx));
   centerDot.setAttribute('cy', String(cy));
   centerDot.setAttribute('r', '6');
-  centerDot.setAttribute('fill', '#2d2520');
+  centerDot.setAttribute('fill', '#181d29');
   svg.appendChild(centerDot);
 
   container.appendChild(svg);
@@ -1153,7 +1173,7 @@ function renderDirectionList(evaluation, formValues) {
 
     const badge = document.createElement('span');
     badge.className = 'direction-badge';
-    badge.textContent = dir.badge;
+    badge.textContent = `${getTierMark(dir.tier)} ${stripUiEmoji(dir.badge)}`;
 
     top.append(name, badge);
 
@@ -1172,9 +1192,9 @@ function renderDirectionList(evaluation, formValues) {
           const names = anchorResult.anchors
             .map((a) => `${a.shortName}（約${Math.round(a.distanceKm)}km）`)
             .join('・');
-          anchorNote.textContent = `📍 この方角の街・島目安：${names}`;
+          anchorNote.textContent = `この方角の街・島目安：${names}`;
         } else {
-          anchorNote.textContent = `🌊 ${anchorResult.seaOnlyNotice}`;
+          anchorNote.textContent = anchorResult.seaOnlyNotice;
         }
         card.appendChild(anchorNote);
       }
@@ -1185,7 +1205,7 @@ function renderDirectionList(evaluation, formValues) {
       const aiBtn = document.createElement('button');
       aiBtn.type = 'button';
       aiBtn.className = 'secondary-btn';
-      aiBtn.textContent = `🪄 ${dir.label}でAI旅プランを作る`;
+      aiBtn.textContent = `${dir.label}で AI 旅プランを作る`;
       aiBtn.addEventListener('click', () => {
         openItineraryDialog(dir, formValues, '');
       });
@@ -1334,7 +1354,7 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'primary-btn';
-      btn.textContent = `🪄 ${dir.label}エリアの旅のしおりをAIで作る`;
+      btn.textContent = `${dir.label}エリアの旅のしおりを AI で作る`;
       btn.addEventListener('click', () => openItineraryDialog(dir, formValues, ''));
       btnWrap.appendChild(btn);
     }
@@ -1355,7 +1375,7 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
     const pill = document.createElement('span');
     pill.className = 'spot-dir-pill';
     pill.dataset.tier = item.direction.tier;
-    pill.textContent = `${item.direction.tier === 'best' ? '✨' : '🌿'} ${item.direction.label}`;
+    pill.textContent = `${getTierMark(item.direction.tier)} ${item.direction.label}`;
 
     const dist = document.createElement('span');
     dist.className = 'spot-distance';
@@ -1393,7 +1413,7 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
     mapsLink.target = '_blank';
     mapsLink.rel = 'noopener noreferrer';
     mapsLink.className = 'secondary-btn';
-    mapsLink.textContent = '📍 Googleマップで見る';
+    mapsLink.textContent = 'Google マップで見る ↗';
     const mapsSrSpan = document.createElement('span');
     mapsSrSpan.className = 'visually-hidden';
     mapsSrSpan.textContent = `（${item.spot.name}）`;
@@ -1402,7 +1422,7 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
     const aiBtn = document.createElement('button');
     aiBtn.type = 'button';
     aiBtn.className = 'secondary-btn';
-    aiBtn.textContent = '🪄 AI旅のしおり作成';
+    aiBtn.textContent = 'AI 旅のしおり作成';
     const aiSrSpan = document.createElement('span');
     aiSrSpan.className = 'visually-hidden';
     aiSrSpan.textContent = `（${item.spot.name}）`;
