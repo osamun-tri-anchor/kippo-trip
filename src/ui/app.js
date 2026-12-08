@@ -96,6 +96,8 @@ const state = {
   lang: detectInitialLang(),
   leafletMap: null,
   leafletLayerGroup: null,
+  mapLayers: null,
+  mapLayerControl: null,
   currentOrigin: { ...DEFAULT_ORIGIN },
   lastEvaluation: null,
   lastSectorsByKey: {},
@@ -1080,6 +1082,40 @@ function createPopupElement(titleText, subText = '') {
   return wrap;
 }
 
+function syncMapBaseLayerForLang() {
+  if (!state.leafletMap || !state.mapLayers) return;
+  const { gsiPale, gsiEnglish, osm } = state.mapLayers;
+
+  if (state.mapLayerControl) {
+    state.mapLayerControl.remove();
+  }
+
+  for (const layer of [gsiPale, gsiEnglish, osm]) {
+    if (state.leafletMap.hasLayer(layer)) {
+      state.leafletMap.removeLayer(layer);
+    }
+  }
+
+  const defaultLayer = isEn() ? gsiEnglish : gsiPale;
+  defaultLayer.addTo(state.leafletMap);
+
+  const baseMaps = isEn()
+    ? {
+        'GSI Japan (English)': gsiEnglish,
+        'GSI Japan Pale (Japanese)': gsiPale,
+        OpenStreetMap: osm,
+      }
+    : {
+        '淡色マップ（国土地理院）': gsiPale,
+        '英語マップ（国土地理院）': gsiEnglish,
+        '標準マップ（OpenStreetMap）': osm,
+      };
+
+  state.mapLayerControl = window.L.control
+    .layers(baseMaps, null, { position: 'topright' })
+    .addTo(state.leafletMap);
+}
+
 function renderMap(
   origin,
   evaluation,
@@ -1122,6 +1158,16 @@ function renderMap(
           maxZoom: 18,
         }
       );
+      const gsiEnglishLayer = window.L.tileLayer(
+        'https://cyberjapandata.gsi.go.jp/xyz/english/{z}/{x}/{y}.png',
+        {
+          attribution:
+            '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">GSI Japan (English)</a>',
+          minZoom: 5,
+          maxNativeZoom: 11,
+          maxZoom: 18,
+        }
+      );
       const osmLayer = window.L.tileLayer(
         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         {
@@ -1133,18 +1179,13 @@ function renderMap(
 
       state.leafletMap = window.L.map(mapEl, {
         scrollWheelZoom: false,
-        layers: [gsiPaleLayer],
       });
-      window.L.control
-        .layers(
-          {
-            '淡色マップ（国土地理院）': gsiPaleLayer,
-            '標準マップ（OpenStreetMap）': osmLayer,
-          },
-          null,
-          { position: 'topright' }
-        )
-        .addTo(state.leafletMap);
+      state.mapLayers = {
+        gsiPale: gsiPaleLayer,
+        gsiEnglish: gsiEnglishLayer,
+        osm: osmLayer,
+      };
+      syncMapBaseLayerForLang();
       state.leafletLayerGroup = window.L.layerGroup().addTo(state.leafletMap);
 
       // 「地図をタップして微調整」モード時のクリックイベント
@@ -1855,6 +1896,7 @@ function setLanguage(newLang) {
   document.getElementById('origin-search-status').textContent = '';
   document.getElementById('origin-search-results').hidden = true;
   applyStaticTranslations();
+  syncMapBaseLayerForLang();
   runPlanner({ recenterMap: false });
   if (state.lastDialogArgs && document.getElementById('itinerary-dialog').open) {
     openItineraryDialog(
