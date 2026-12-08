@@ -20,9 +20,42 @@ import {
   findMunicipalityByPostalAddress,
   findNearestMunicipality,
 } from '../data/japan-municipalities.js?v=4';
-import { buildGoogleMapsMcpBridgePayload } from '../../mcp/maps-prompt-bridge.js?v=4';
+import { buildGoogleMapsMcpBridgePayload } from '../../mcp/maps-prompt-bridge.js?v=6';
+import {
+  COMPASS_PRESET_EN,
+  DIRECTION_EN,
+  MOOD_EN,
+  PREFECTURES_EN_BY_PID,
+  STAR_PROFILES_EN,
+  STATION_EN_BY_ID,
+  TRANSPORT_EN,
+  UI_COPY,
+  formatMunicipalityFullEn,
+  formatMunicipalityNameEn,
+  kanaToRomaji,
+  localizeDirectionEn,
+  localizeSpotEn,
+} from '../i18n/messages.js?v=6';
 
 const SAVED_ORIGIN_STORAGE_KEY = 'kippo_trip_saved_origin_v1';
+const LANG_STORAGE_KEY = 'kippo_trip_lang_v1';
+
+function detectInitialLang() {
+  try {
+    const q = new URLSearchParams(window.location.search).get('lang');
+    if (q === 'en' || q === 'ja') return q;
+  } catch {
+    // ignore URL error
+  }
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'ja') return saved;
+  } catch {
+    // ignore storage error
+  }
+  const nav = (navigator.language || 'ja').toLowerCase();
+  return nav.startsWith('ja') ? 'ja' : 'en';
+}
 
 /** コアデータ由来の装飾絵文字をUI表示時のみ取り除き、編集誌トーンへ統一する */
 function stripUiEmoji(text) {
@@ -52,6 +85,7 @@ function getUpcomingSaturdayIso() {
 
 const DEFAULT_ORIGIN = {
   name: '東京都千代田区（東京駅エリア）',
+  nameEn: 'Chiyoda Ward, Tokyo (Tokyo Station)',
   lat: 35.681236,
   lng: 139.767125,
   pid: 13,
@@ -59,6 +93,7 @@ const DEFAULT_ORIGIN = {
 };
 
 const state = {
+  lang: detectInitialLang(),
   leafletMap: null,
   leafletLayerGroup: null,
   currentOrigin: { ...DEFAULT_ORIGIN },
@@ -67,7 +102,46 @@ const state = {
   lastLandAnchorsByKey: {},
   highVision: false,
   mapPickMode: false,
+  lastDialogArgs: null,
 };
+
+function isEn() {
+  return state.lang === 'en';
+}
+
+function t() {
+  return UI_COPY[state.lang] || UI_COPY.ja;
+}
+
+function getOriginDisplayName(origin = state.currentOrigin) {
+  if (!isEn()) return origin.name;
+  if (origin.nameEn) return origin.nameEn;
+  if (origin.muniId) {
+    const muni = JAPAN_MUNICIPALITIES.find((m) => m.id === origin.muniId);
+    if (muni) return formatMunicipalityFullEn(muni);
+  }
+  const nearest = findNearestMunicipality(origin.lat, origin.lng);
+  if (nearest.municipality) return formatMunicipalityFullEn(nearest.municipality);
+  return 'Tokyo, Japan';
+}
+
+function formatOriginCoords(origin = state.currentOrigin) {
+  return isEn()
+    ? `(${origin.lat.toFixed(3)}° N / ${origin.lng.toFixed(3)}° E)`
+    : `（北緯 ${origin.lat.toFixed(3)}° / 東経 ${origin.lng.toFixed(3)}°）`;
+}
+
+function getAnchorDisplayName(anc) {
+  if (!isEn()) return anc.shortName;
+  const muni = JAPAN_MUNICIPALITIES.find((m) => m.id === anc.id);
+  return muni ? formatMunicipalityNameEn(muni) : anc.shortName;
+}
+
+function getAnchorFullName(anc) {
+  if (!isEn()) return anc.name;
+  const muni = JAPAN_MUNICIPALITIES.find((m) => m.id === anc.id);
+  return muni ? formatMunicipalityFullEn(muni) : anc.name;
+}
 
 function readSavedOrigin() {
   try {
@@ -90,6 +164,20 @@ function readSavedOrigin() {
   return null;
 }
 
+function populatePrefectureSelect(selectedPid) {
+  const prefSelect = document.getElementById('pref-select');
+  prefSelect.replaceChildren();
+  for (const pref of PREFECTURES) {
+    const opt = document.createElement('option');
+    opt.value = String(pref.pid);
+    opt.textContent = isEn() ? PREFECTURES_EN_BY_PID[pref.pid] || pref.name : pref.name;
+    prefSelect.appendChild(opt);
+  }
+  if (selectedPid) {
+    prefSelect.value = String(selectedPid);
+  }
+}
+
 function populateMunicipalitySelect(pid, preferredMuniId = '') {
   const muniSelect = document.getElementById('muni-select');
   muniSelect.replaceChildren();
@@ -98,7 +186,7 @@ function populateMunicipalitySelect(pid, preferredMuniId = '') {
   for (const m of list) {
     const opt = document.createElement('option');
     opt.value = m.id;
-    opt.textContent = m.city;
+    opt.textContent = isEn() ? formatMunicipalityNameEn(m) : m.city;
     muniSelect.appendChild(opt);
   }
 
@@ -120,10 +208,10 @@ function updateSavedOriginUiState() {
     Math.abs(saved.lng - state.currentOrigin.lng) < 1e-4;
 
   if (isSameAsSaved) {
-    saveBtn.textContent = '✓ いつもの出発地（保存済み）';
+    saveBtn.textContent = t().savedHomeBtn;
     clearBtn.hidden = false;
   } else {
-    saveBtn.textContent = 'いつもの出発地に保存';
+    saveBtn.textContent = t().saveHomeBtn;
     clearBtn.hidden = !saved;
   }
 }
@@ -131,16 +219,19 @@ function updateSavedOriginUiState() {
 function setOrigin(nextOrigin, { recenterMap = true, statusMessage = '' } = {}) {
   state.currentOrigin = {
     name: nextOrigin.name,
+    nameEn: nextOrigin.nameEn || '',
     lat: Number(Number(nextOrigin.lat).toFixed(5)),
     lng: Number(Number(nextOrigin.lng).toFixed(5)),
     pid: nextOrigin.pid || state.currentOrigin.pid || 13,
     muniId: nextOrigin.muniId || '',
   };
 
-  document.getElementById('current-origin-label').textContent = state.currentOrigin.name;
-  document.getElementById('current-origin-coords').textContent = `（北緯 ${state.currentOrigin.lat.toFixed(
-    3
-  )}° / 東経 ${state.currentOrigin.lng.toFixed(3)}°）`;
+  document.getElementById('current-origin-label').textContent = getOriginDisplayName(
+    state.currentOrigin
+  );
+  document.getElementById('current-origin-coords').textContent = formatOriginCoords(
+    state.currentOrigin
+  );
 
   const prefSelect = document.getElementById('pref-select');
   if (state.currentOrigin.pid && Number(prefSelect.value) !== Number(state.currentOrigin.pid)) {
@@ -168,9 +259,7 @@ function setMapPickMode(enabled) {
   const mapEl = document.getElementById('map-canvas');
 
   btn.setAttribute('aria-pressed', state.mapPickMode ? 'true' : 'false');
-  btn.textContent = state.mapPickMode
-    ? '地図タップ待機中（キャンセル）'
-    : '地図をタップして微調整';
+  btn.textContent = state.mapPickMode ? t().mapPickActiveBtn : t().mapPickBtn;
   banner.hidden = !state.mapPickMode;
   mapEl.dataset.pickMode = state.mapPickMode ? 'true' : 'false';
 }
@@ -188,7 +277,9 @@ async function handleOriginSearch() {
   resultsEl.hidden = true;
 
   if (!rawQuery) {
-    statusEl.textContent = '郵便番号（7桁）または市区町村名を入力してください。';
+    statusEl.textContent = isEn()
+      ? 'Enter a 7-digit Japanese postal code or municipality name.'
+      : '郵便番号（7桁）または市区町村名を入力してください。';
     return;
   }
 
@@ -196,26 +287,33 @@ async function handleOriginSearch() {
   const postalMatch = /^〒?\s*(\d{3})-?(\d{4})$/.exec(rawQuery);
   if (postalMatch) {
     const code7 = `${postalMatch[1]}${postalMatch[2]}`;
-    statusEl.textContent = `郵便番号 〒${postalMatch[1]}-${postalMatch[2]} のエリアを確認しています…`;
+    statusEl.textContent = isEn()
+      ? `Looking up postal code ${postalMatch[1]}-${postalMatch[2]}...`
+      : `郵便番号 〒${postalMatch[1]}-${postalMatch[2]} のエリアを確認しています…`;
 
     try {
       // 無料・APIキー不要の静的GitHub Pages配信JSONから市区町村名を取得
       const resp = await fetch(`https://jp-postal-code-api.ttskch.com/api/v1/${code7}.json`);
       if (!resp.ok) {
-        statusEl.textContent =
-          '該当する郵便番号が見つかりませんでした。市区町村リストまたは地名検索をお試しください。';
+        statusEl.textContent = isEn()
+          ? 'No matching postal code found. Please use the prefecture/municipality selector or place search.'
+          : '該当する郵便番号が見つかりませんでした。市区町村リストまたは地名検索をお試しください。';
         return;
       }
       const data = await resp.json();
       const firstAddr = data?.addresses?.[0]?.ja;
       if (!firstAddr) {
-        statusEl.textContent = '郵便番号の住所情報が見つかりませんでした。';
+        statusEl.textContent = isEn()
+          ? 'Address data for this postal code could not be found.'
+          : '郵便番号の住所情報が見つかりませんでした。';
         return;
       }
 
       const muni = findMunicipalityByPostalAddress(firstAddr.prefecture, firstAddr.address1);
       if (!muni) {
-        statusEl.textContent = '該当する市区町村データの照合に失敗しました。';
+        statusEl.textContent = isEn()
+          ? 'Could not match this postal code to a municipality record.'
+          : '該当する市区町村データの照合に失敗しました。';
         return;
       }
 
@@ -255,9 +353,11 @@ async function handleOriginSearch() {
       const displayArea = `${firstAddr.prefecture}${firstAddr.address1}${
         firstAddr.address2 ? `（${firstAddr.address2}周辺）` : ''
       }`;
+      const displayAreaEn = `${formatMunicipalityFullEn(muni)} (Postal ${postalMatch[1]}-${postalMatch[2]})`;
       setOrigin(
         {
           name: displayArea,
+          nameEn: displayAreaEn,
           lat: resolvedLat,
           lng: resolvedLng,
           pid: muni.pid,
@@ -265,29 +365,57 @@ async function handleOriginSearch() {
         },
         {
           recenterMap: true,
-          statusMessage: `✓ 〒${postalMatch[1]}-${postalMatch[2]} から「${displayArea}」に設定しました`,
+          statusMessage: isEn()
+            ? `Origin set to ${displayAreaEn}.`
+            : `✓ 〒${postalMatch[1]}-${postalMatch[2]} から「${displayArea}」に設定しました`,
         }
       );
       return;
     } catch {
-      statusEl.textContent =
-        'オフラインのため郵便番号通信ができませんでした。左の都道府県・市区町村リスト（オフライン対応）からお選びください。';
+      statusEl.textContent = isEn()
+        ? 'Offline: postal lookup unavailable. Please use the offline prefecture & municipality lists.'
+        : 'オフラインのため郵便番号通信ができませんでした。左の都道府県・市区町村リスト（オフライン対応）からお選びください。';
       return;
     }
   }
 
-  // 2) 地名・ひらがな・駅名のローカル検索（通信ゼロ・完全無料）
-  const stationMatches = DEPARTURE_PRESETS.filter((st) => st.name.includes(rawQuery)).map(
-    (st) => ({
-      label: `${st.name}（${st.region}）`,
-      origin: { name: st.name, lat: st.lat, lng: st.lng, pid: null, muniId: '' },
-    })
-  );
+  // 2) 地名・ひらがな・駅名・英語ローマ字のローカル検索（通信ゼロ・完全無料）
+  const qLower = rawQuery.toLowerCase();
+  const stationMatches = DEPARTURE_PRESETS.filter((st) => {
+    const en = STATION_EN_BY_ID[st.id];
+    return (
+      st.name.includes(rawQuery) ||
+      (en && (en.name.toLowerCase().includes(qLower) || en.region.toLowerCase().includes(qLower)))
+    );
+  }).map((st) => {
+    const en = STATION_EN_BY_ID[st.id];
+    return {
+      label: isEn() && en ? `${en.name} (${en.region})` : `${st.name}（${st.region}）`,
+      origin: {
+        name: st.name,
+        nameEn: en ? en.name : st.name,
+        lat: st.lat,
+        lng: st.lng,
+        pid: null,
+        muniId: '',
+      },
+    };
+  });
 
-  const muniMatches = searchMunicipalities(rawQuery, 12).map((m) => ({
-    label: `${m.pref} ${m.city}`,
+  let muniFound = searchMunicipalities(rawQuery, 12);
+  if (muniFound.length === 0 && /^[a-z0-9\s\-']+$/i.test(rawQuery)) {
+    muniFound = JAPAN_MUNICIPALITIES.filter((m) => {
+      const fullEn = formatMunicipalityFullEn(m).toLowerCase();
+      const rawRomaji = kanaToRomaji(m.kana).toLowerCase();
+      return fullEn.includes(qLower) || rawRomaji.includes(qLower);
+    }).slice(0, 12);
+  }
+
+  const muniMatches = muniFound.map((m) => ({
+    label: isEn() ? formatMunicipalityFullEn(m) : `${m.pref} ${m.city}`,
     origin: {
       name: `${m.pref}${m.compactCity}`,
+      nameEn: formatMunicipalityFullEn(m),
       lat: m.lat,
       lng: m.lng,
       pid: m.pid,
@@ -298,19 +426,24 @@ async function handleOriginSearch() {
   const combined = [...stationMatches, ...muniMatches].slice(0, 12);
 
   if (combined.length === 0) {
-    statusEl.textContent = `「${rawQuery}」に一致する市区町村や駅が見つかりませんでした（ひらがなや都道府県名でも検索できます）。`;
+    statusEl.textContent = isEn()
+      ? `No matching Japanese municipality or station found for "${rawQuery}".`
+      : `「${rawQuery}」に一致する市区町村や駅が見つかりませんでした（ひらがなや都道府県名でも検索できます）。`;
     return;
   }
 
   if (combined.length === 1) {
+    const disp = isEn() ? combined[0].origin.nameEn || combined[0].origin.name : combined[0].origin.name;
     setOrigin(combined[0].origin, {
       recenterMap: true,
-      statusMessage: `✓ 「${combined[0].origin.name}」を出発地に設定しました`,
+      statusMessage: isEn() ? `Origin set to ${disp}.` : `✓ 「${disp}」を出発地に設定しました`,
     });
     return;
   }
 
-  statusEl.textContent = `${combined.length}件の候補が見つかりました。タップして選んでください：`;
+  statusEl.textContent = isEn()
+    ? `Found ${combined.length} matches — select one below:`
+    : `${combined.length}件の候補が見つかりました。タップして選んでください：`;
   for (const item of combined) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -318,9 +451,10 @@ async function handleOriginSearch() {
     btn.textContent = item.label;
     btn.addEventListener('click', () => {
       resultsEl.hidden = true;
+      const disp = isEn() ? item.origin.nameEn || item.origin.name : item.origin.name;
       setOrigin(item.origin, {
         recenterMap: true,
-        statusMessage: `✓ 「${item.origin.name}」を出発地に設定しました`,
+        statusMessage: isEn() ? `Origin set to ${disp}.` : `✓ 「${disp}」を出発地に設定しました`,
       });
     });
     resultsEl.appendChild(btn);
@@ -331,23 +465,31 @@ async function handleOriginSearch() {
 function handleUseGeolocation() {
   const statusEl = document.getElementById('origin-search-status');
   if (!('geolocation' in navigator)) {
-    statusEl.textContent = 'お使いのブラウザでは現在地機能がサポートされていません。';
+    statusEl.textContent = isEn()
+      ? 'Geolocation is not supported in this browser.'
+      : 'お使いのブラウザでは現在地機能がサポートされていません。';
     return;
   }
 
-  statusEl.textContent = '現在地を取得しています（外部サーバーへは送信されません）…';
+  statusEl.textContent = isEn()
+    ? 'Locating your current position (computed locally, never sent externally)...'
+    : '現在地を取得しています（外部サーバーへは送信されません）…';
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       const { latitude, longitude } = pos.coords;
       const nearest = findNearestMunicipality(latitude, longitude);
-      const areaLabel =
-        nearest.municipality && nearest.approxDistanceKm < 45
-          ? `現在地（${nearest.municipality.pref}${nearest.municipality.compactCity}付近）`
-          : '現在地（GPS指定地点）';
+      const hasNear = nearest.municipality && nearest.approxDistanceKm < 45;
+      const areaLabel = hasNear
+        ? `現在地（${nearest.municipality.pref}${nearest.municipality.compactCity}付近）`
+        : '現在地（GPS指定地点）';
+      const areaLabelEn = hasNear
+        ? `Current Location (near ${formatMunicipalityFullEn(nearest.municipality)})`
+        : `Current Location (${latitude.toFixed(2)}° N, ${longitude.toFixed(2)}° E)`;
 
       setOrigin(
         {
           name: areaLabel,
+          nameEn: areaLabelEn,
           lat: latitude,
           lng: longitude,
           pid: nearest.municipality?.pid || 13,
@@ -355,13 +497,16 @@ function handleUseGeolocation() {
         },
         {
           recenterMap: true,
-          statusMessage: `✓ ${areaLabel} を出発地に設定しました`,
+          statusMessage: isEn()
+            ? `Origin set to ${areaLabelEn}.`
+            : `✓ ${areaLabel} を出発地に設定しました`,
         }
       );
     },
     () => {
-      statusEl.textContent =
-        '現在地の取得が許可されなかったか、取得できませんでした。都道府県・市区町村や郵便番号からお選びください。';
+      statusEl.textContent = isEn()
+        ? 'Could not obtain current location. Please select a prefecture & municipality or search above.'
+        : '現在地の取得が許可されなかったか、取得できませんでした。都道府県・市区町村や郵便番号からお選びください。';
     },
     { enableHighAccuracy: false, timeout: 8000 }
   );
@@ -369,15 +514,20 @@ function handleUseGeolocation() {
 
 function applyMapPickedCoordinates(lat, lng, sourceLabel = '地図指定') {
   const nearest = findNearestMunicipality(lat, lng);
-  const name =
-    nearest.municipality && nearest.approxDistanceKm < 45
-      ? `${sourceLabel}（${nearest.municipality.pref}${nearest.municipality.compactCity}付近）`
-      : `${sourceLabel}（北緯${lat.toFixed(2)}°・東経${lng.toFixed(2)}°）`;
+  const hasNear = nearest.municipality && nearest.approxDistanceKm < 45;
+  const name = hasNear
+    ? `${sourceLabel}（${nearest.municipality.pref}${nearest.municipality.compactCity}付近）`
+    : `${sourceLabel}（北緯${lat.toFixed(2)}°・東経${lng.toFixed(2)}°）`;
+  const sourceEn = sourceLabel === 'ピン移動指定' ? 'Pinned Origin' : 'Map Point';
+  const nameEn = hasNear
+    ? `${sourceEn} (near ${formatMunicipalityFullEn(nearest.municipality)})`
+    : `${sourceEn} (${lat.toFixed(2)}° N, ${lng.toFixed(2)}° E)`;
 
   setMapPickMode(false);
   setOrigin(
     {
       name,
+      nameEn,
       lat,
       lng,
       pid: nearest.municipality?.pid || state.currentOrigin.pid,
@@ -385,25 +535,50 @@ function applyMapPickedCoordinates(lat, lng, sourceLabel = '地図指定') {
     },
     {
       recenterMap: false,
-      statusMessage: `✓ ${name} に起点を合わせました`,
+      statusMessage: isEn() ? `Origin adjusted to ${nameEn}.` : `✓ ${name} に起点を合わせました`,
     }
   );
 }
 
+function renderStationChips() {
+  const stationContainer = document.getElementById('station-chips-container');
+  stationContainer.replaceChildren();
+  for (const st of DEPARTURE_PRESETS) {
+    const en = STATION_EN_BY_ID[st.id];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'candidate-pill-btn';
+    btn.textContent = isEn() && en ? en.name : st.name;
+    btn.addEventListener('click', () => {
+      const nearest = findNearestMunicipality(st.lat, st.lng);
+      const disp = isEn() && en ? en.name : st.name;
+      setOrigin(
+        {
+          name: st.name,
+          nameEn: en ? en.name : st.name,
+          lat: st.lat,
+          lng: st.lng,
+          pid: nearest.municipality?.pid || 13,
+          muniId: nearest.municipality?.id || '',
+        },
+        {
+          recenterMap: true,
+          statusMessage: isEn() ? `Origin set to ${disp}.` : `✓ 「${st.name}」を出発地に設定しました`,
+        }
+      );
+    });
+    stationContainer.appendChild(btn);
+  }
+}
+
 function initOriginControls() {
   const prefSelect = document.getElementById('pref-select');
-  for (const pref of PREFECTURES) {
-    const opt = document.createElement('option');
-    opt.value = String(pref.pid);
-    opt.textContent = pref.name;
-    prefSelect.appendChild(opt);
-  }
 
   const saved = readSavedOrigin();
   const initialOrigin = saved || DEFAULT_ORIGIN;
   state.currentOrigin = { ...initialOrigin };
 
-  prefSelect.value = String(initialOrigin.pid || 13);
+  populatePrefectureSelect(initialOrigin.pid || 13);
   populateMunicipalitySelect(initialOrigin.pid || 13, initialOrigin.muniId || 'muni-13101');
 
   prefSelect.addEventListener('change', () => {
@@ -415,6 +590,7 @@ function initOriginControls() {
       setOrigin(
         {
           name: `${chosen.pref}${chosen.compactCity}`,
+          nameEn: formatMunicipalityFullEn(chosen),
           lat: chosen.lat,
           lng: chosen.lng,
           pid: chosen.pid,
@@ -431,6 +607,7 @@ function initOriginControls() {
       setOrigin(
         {
           name: `${chosen.pref}${chosen.compactCity}`,
+          nameEn: formatMunicipalityFullEn(chosen),
           lat: chosen.lat,
           lng: chosen.lng,
           pid: chosen.pid,
@@ -469,28 +646,7 @@ function initOriginControls() {
     });
   }
 
-  // 主要ターミナル駅のクイック選択チップ
-  const stationContainer = document.getElementById('station-chips-container');
-  for (const st of DEPARTURE_PRESETS) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'candidate-pill-btn';
-    btn.textContent = st.name;
-    btn.addEventListener('click', () => {
-      const nearest = findNearestMunicipality(st.lat, st.lng);
-      setOrigin(
-        {
-          name: st.name,
-          lat: st.lat,
-          lng: st.lng,
-          pid: nearest.municipality?.pid || 13,
-          muniId: nearest.municipality?.id || '',
-        },
-        { recenterMap: true, statusMessage: `✓ 「${st.name}」を出発地に設定しました` }
-      );
-    });
-    stationContainer.appendChild(btn);
-  }
+  renderStationChips();
 
   // いつもの出発地の端末内保存・解除
   document.getElementById('save-home-btn').addEventListener('click', () => {
@@ -500,11 +656,13 @@ function initOriginControls() {
         JSON.stringify(state.currentOrigin)
       );
       updateSavedOriginUiState();
-      document.getElementById('origin-search-status').textContent =
-        'このブラウザ内に「いつもの出発地」として保存しました（外部送信されません）';
+      document.getElementById('origin-search-status').textContent = isEn()
+        ? 'Saved as your home origin in this browser (never sent externally).'
+        : 'このブラウザ内に「いつもの出発地」として保存しました（外部送信されません）';
     } catch {
-      document.getElementById('origin-search-status').textContent =
-        'ブラウザの設定により保存できませんでした。';
+      document.getElementById('origin-search-status').textContent = isEn()
+        ? 'Could not save to browser storage.'
+        : 'ブラウザの設定により保存できませんでした。';
     }
   });
 
@@ -515,14 +673,121 @@ function initOriginControls() {
       // ignore
     }
     updateSavedOriginUiState();
-    document.getElementById('origin-search-status').textContent = '保存済みの出発地を解除しました。';
+    document.getElementById('origin-search-status').textContent = isEn()
+      ? 'Cleared saved home origin.'
+      : '保存済みの出発地を解除しました。';
   });
 
-  document.getElementById('current-origin-label').textContent = state.currentOrigin.name;
-  document.getElementById('current-origin-coords').textContent = `（北緯 ${state.currentOrigin.lat.toFixed(
-    3
-  )}° / 東経 ${state.currentOrigin.lng.toFixed(3)}°）`;
+  document.getElementById('current-origin-label').textContent = getOriginDisplayName(
+    state.currentOrigin
+  );
+  document.getElementById('current-origin-coords').textContent = formatOriginCoords(
+    state.currentOrigin
+  );
   updateSavedOriginUiState();
+}
+
+function renderChoiceGroups() {
+  const currentTransport =
+    document.querySelector('input[name="transportMode"]:checked')?.value || 'car';
+  const currentMoods = Array.from(document.querySelectorAll('input[name="moodTags"]:checked')).map(
+    (el) => el.value
+  );
+  const effectiveMoods =
+    document.querySelectorAll('input[name="moodTags"]').length > 0
+      ? currentMoods
+      : ['shrine', 'cafe', 'onsen'];
+  const currentPreset =
+    document.querySelector('input[name="compassPreset"]:checked')?.value || 'traditional';
+
+  const transportContainer = document.getElementById('transport-mode-container');
+  transportContainer.replaceChildren();
+  for (const mode of Object.values(TRANSPORT_MODES)) {
+    const label = document.createElement('label');
+    label.className = 'choice-card';
+
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'transportMode';
+    radio.value = mode.id;
+    if (mode.id === currentTransport) {
+      radio.checked = true;
+    }
+
+    const content = document.createElement('span');
+    content.className = 'choice-content';
+
+    const title = document.createElement('span');
+    title.className = 'choice-title';
+    title.textContent = isEn() ? TRANSPORT_EN[mode.id].label : stripUiEmoji(mode.label);
+
+    const desc = document.createElement('span');
+    desc.className = 'choice-desc';
+    desc.textContent = isEn() ? TRANSPORT_EN[mode.id].desc : mode.desc;
+
+    content.append(title, desc);
+    label.append(radio, content);
+    transportContainer.appendChild(label);
+  }
+
+  const moodContainer = document.getElementById('mood-tags-container');
+  moodContainer.replaceChildren();
+  for (const mood of MOOD_TAGS) {
+    const label = document.createElement('label');
+    label.className = 'mood-chip';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.name = 'moodTags';
+    checkbox.value = mood.id;
+    if (effectiveMoods.includes(mood.id)) {
+      checkbox.checked = true;
+    }
+
+    const span = document.createElement('span');
+    span.textContent = isEn() ? MOOD_EN[mood.id].label : stripUiEmoji(mood.label);
+
+    label.append(checkbox, span);
+    moodContainer.appendChild(label);
+  }
+
+  const presetContainer = document.getElementById('compass-preset-container');
+  presetContainer.replaceChildren();
+  for (const preset of Object.values(COMPASS_STYLE_PRESETS)) {
+    const label = document.createElement('label');
+    label.className = 'preset-card';
+
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'compassPreset';
+    radio.value = preset.id;
+    if (preset.id === currentPreset) {
+      radio.checked = true;
+    }
+
+    const content = document.createElement('span');
+    content.className = 'choice-content';
+
+    const title = document.createElement('span');
+    title.className = 'choice-title';
+    title.textContent = isEn() ? COMPASS_PRESET_EN[preset.id].title : stripUiEmoji(preset.title);
+
+    const desc = document.createElement('span');
+    desc.className = 'choice-desc';
+    desc.textContent = isEn() ? COMPASS_PRESET_EN[preset.id].description : preset.description;
+
+    content.append(title, desc);
+    label.append(radio, content);
+    presetContainer.appendChild(label);
+
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      document.getElementById('north-ref').value = preset.northReference;
+      document.getElementById('sector-split').value = preset.sectorSplit;
+      document.getElementById('line-type').value = preset.lineType;
+      runPlanner({ recenterMap: false });
+    });
+  }
 }
 
 function initFormControls() {
@@ -538,92 +803,7 @@ function initFormControls() {
   const travelDateInput = document.getElementById('travel-date');
   travelDateInput.value = getUpcomingSaturdayIso();
 
-  // 移動手段ラジオカード（車・フェリー・電車）
-  const transportContainer = document.getElementById('transport-mode-container');
-  for (const mode of Object.values(TRANSPORT_MODES)) {
-    const label = document.createElement('label');
-    label.className = 'choice-card';
-
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = 'transportMode';
-    radio.value = mode.id;
-    if (mode.id === 'car') {
-      radio.checked = true;
-    }
-
-    const content = document.createElement('span');
-    content.className = 'choice-content';
-
-    const title = document.createElement('span');
-    title.className = 'choice-title';
-    title.textContent = stripUiEmoji(mode.label);
-
-    const desc = document.createElement('span');
-    desc.className = 'choice-desc';
-    desc.textContent = mode.desc;
-
-    content.append(title, desc);
-    label.append(radio, content);
-    transportContainer.appendChild(label);
-  }
-
-  const moodContainer = document.getElementById('mood-tags-container');
-  for (const mood of MOOD_TAGS) {
-    const label = document.createElement('label');
-    label.className = 'mood-chip';
-
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.name = 'moodTags';
-    checkbox.value = mood.id;
-    if (mood.id === 'shrine' || mood.id === 'cafe' || mood.id === 'onsen') {
-      checkbox.checked = true;
-    }
-
-    const span = document.createElement('span');
-    span.textContent = stripUiEmoji(mood.label);
-
-    label.append(checkbox, span);
-    moodContainer.appendChild(label);
-  }
-
-  const presetContainer = document.getElementById('compass-preset-container');
-  for (const preset of Object.values(COMPASS_STYLE_PRESETS)) {
-    const label = document.createElement('label');
-    label.className = 'preset-card';
-
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = 'compassPreset';
-    radio.value = preset.id;
-    if (preset.id === 'traditional') {
-      radio.checked = true;
-    }
-
-    const content = document.createElement('span');
-    content.className = 'choice-content';
-
-    const title = document.createElement('span');
-    title.className = 'choice-title';
-    title.textContent = stripUiEmoji(preset.title);
-
-    const desc = document.createElement('span');
-    desc.className = 'choice-desc';
-    desc.textContent = preset.description;
-
-    content.append(title, desc);
-    label.append(radio, content);
-    presetContainer.appendChild(label);
-
-    radio.addEventListener('change', () => {
-      if (!radio.checked) return;
-      document.getElementById('north-ref').value = preset.northReference;
-      document.getElementById('sector-split').value = preset.sectorSplit;
-      document.getElementById('line-type').value = preset.lineType;
-      runPlanner({ recenterMap: false });
-    });
-  }
+  renderChoiceGroups();
 
   const syncPresetRadiosFromSelects = () => {
     const nRef = document.getElementById('north-ref').value;
@@ -732,26 +912,37 @@ function renderPersonBanner(evaluation, origin, transportMode) {
   const container = document.getElementById('person-banner');
   container.replaceChildren();
 
-  const transportLabel = stripUiEmoji((TRANSPORT_MODES[transportMode] || TRANSPORT_MODES.car).label);
+  const originDisp = getOriginDisplayName(origin);
+  const transportLabel = isEn()
+    ? (TRANSPORT_EN[transportMode] || TRANSPORT_EN.car).label
+    : stripUiEmoji((TRANSPORT_MODES[transportMode] || TRANSPORT_MODES.car).label);
+  const starEn = isEn()
+    ? STAR_PROFILES_EN[evaluation.person.honmeisei] || STAR_PROFILES_EN[1]
+    : null;
 
   const badge = document.createElement('p');
   badge.className = 'person-type-badge';
-  badge.textContent = `あなたの旅タイプ（${origin.name}発 ・ ${evaluation.travelDate} ・ ${transportLabel}）`;
+  badge.textContent = isEn()
+    ? `YOUR TRAVEL PERSONA · From ${originDisp} · ${evaluation.travelDate} · ${transportLabel}`
+    : `あなたの旅タイプ（${origin.name}発 ・ ${evaluation.travelDate} ・ ${transportLabel}）`;
 
   const title = document.createElement('p');
   title.className = 'person-type-title';
-  title.textContent = `「${evaluation.person.travelTypeTitle}」`;
+  title.textContent = isEn()
+    ? starEn.travelTypeTitle
+    : `「${evaluation.person.travelTypeTitle}」`;
 
   const sub = document.createElement('p');
   sub.className = 'person-type-sub';
-  sub.textContent = evaluation.person.travelTypeSubtitle;
+  sub.textContent = isEn() ? starEn.travelTypeSubtitle : evaluation.person.travelTypeSubtitle;
 
   const motifsWrap = document.createElement('div');
   motifsWrap.className = 'motif-pills';
-  for (const motif of evaluation.person.luckyMotifs) {
+  const motifs = isEn() ? starEn.luckyMotifs : evaluation.person.luckyMotifs;
+  for (const motif of motifs) {
     const pill = document.createElement('span');
     pill.className = 'motif-pill';
-    pill.textContent = `✦ ラッキーモチーフ：${motif}`;
+    pill.textContent = isEn() ? `✦ Lucky Motif: ${motif}` : `✦ ラッキーモチーフ：${motif}`;
     motifsWrap.appendChild(pill);
   }
 
@@ -901,13 +1092,24 @@ function renderMap(
   const mapEl = document.getElementById('map-canvas');
   const captionEl = document.getElementById('map-caption');
 
-  const styleLabel =
-    geoOptions.northReference === 'magnetic'
+  const originDisp = getOriginDisplayName(origin);
+  const styleLabel = isEn()
+    ? geoOptions.northReference === 'magnetic'
+      ? `Magnetic North (${Math.abs(sectors[0].declinationOffset)}° W declination)`
+      : 'True North'
+    : geoOptions.northReference === 'magnetic'
       ? `コンパス基準（西偏 ${Math.abs(sectors[0].declinationOffset)}° 補正）`
       : '地図の真北基準';
-  const splitLabel =
-    geoOptions.sectorSplit === '30_60' ? '東西南北30°・ななめ60°' : '8方位45°均等';
-  captionEl.textContent = `起点：${origin.name} ／ 表示スタイル：${styleLabel}・${splitLabel}（中央の ◎ ピンをドラッグして起点を微調整できます）`;
+  const splitLabel = isEn()
+    ? geoOptions.sectorSplit === '30_60'
+      ? '30° / 60° Traditional'
+      : '45° Equal 8-Way'
+    : geoOptions.sectorSplit === '30_60'
+      ? '東西南北30°・ななめ60°'
+      : '8方位45°均等';
+  captionEl.textContent = isEn()
+    ? `Origin: ${originDisp} · Style: ${styleLabel} / ${splitLabel} (drag the ◎ pin to fine-tune)`
+    : `起点：${origin.name} ／ 表示スタイル：${styleLabel}・${splitLabel}（中央の ◎ ピンをドラッグして起点を微調整できます）`;
 
   if (typeof window.L !== 'undefined') {
     if (!state.leafletMap) {
@@ -971,10 +1173,13 @@ function renderMap(
           applyMapPickedCoordinates(evt.latlng.lat, evt.latlng.lng, '地図タップ指定');
         }
       });
+      const dEn = isEn() ? localizeDirectionEn(dInfo) : null;
       poly.bindPopup(
         createPopupElement(
-          `${dInfo.label}：${getTierMark(dInfo.tier)} ${stripUiEmoji(dInfo.badge)}`,
-          dInfo.headline
+          isEn()
+            ? `${dEn.label}: ${getTierMark(dInfo.tier)} ${dEn.badge}`
+            : `${dInfo.label}：${getTierMark(dInfo.tier)} ${stripUiEmoji(dInfo.badge)}`,
+          isEn() ? dEn.headline : dInfo.headline
         )
       );
       poly.addTo(state.leafletLayerGroup);
@@ -1000,15 +1205,18 @@ function renderMap(
       const pillEl = document.createElement('span');
       pillEl.className = 'map-sector-pill';
       pillEl.dataset.tier = dInfo.tier;
-      const statusShort =
-        dInfo.tier === 'best'
+      const statusShort = isEn()
+        ? dEn.statusShort
+        : dInfo.tier === 'best'
           ? 'いちおし'
           : dInfo.tier === 'good'
             ? '追い風'
             : dInfo.tier === 'neutral'
               ? 'ふだん'
               : 'お休み';
-      pillEl.textContent = `${style.icon} ${dInfo.label}・${statusShort}`;
+      pillEl.textContent = isEn()
+        ? `${style.icon} ${dEn.shortLabel} · ${statusShort}`
+        : `${style.icon} ${dInfo.label}・${statusShort}`;
 
       const labelMarker = window.L.marker([labelCoord.lat, labelCoord.lng], {
         icon: window.L.divIcon({
@@ -1020,8 +1228,10 @@ function renderMap(
       });
       labelMarker.bindPopup(
         createPopupElement(
-          `${dInfo.label}：${getTierMark(dInfo.tier)} ${stripUiEmoji(dInfo.badge)}`,
-          dInfo.headline
+          isEn()
+            ? `${dEn.label}: ${getTierMark(dInfo.tier)} ${dEn.badge}`
+            : `${dInfo.label}：${getTierMark(dInfo.tier)} ${stripUiEmoji(dInfo.badge)}`,
+          isEn() ? dEn.headline : dInfo.headline
         )
       );
       labelMarker.addTo(state.leafletLayerGroup);
@@ -1045,8 +1255,10 @@ function renderMap(
     });
     originMarker.bindPopup(
       createPopupElement(
-        `出発地：${origin.name}`,
-        'このピンをドラッグして自宅や最寄りIC・港に微調整できます'
+        isEn() ? `Origin: ${originDisp}` : `出発地：${origin.name}`,
+        isEn()
+          ? 'Drag this pin to fine-tune your exact starting point'
+          : 'このピンをドラッグして自宅や最寄りIC・港に微調整できます'
       )
     );
     originMarker.on('dragend', () => {
@@ -1065,10 +1277,16 @@ function renderMap(
         fillColor: markerColor,
         fillOpacity: 0.98,
       });
+      const spotEn = isEn() ? localizeSpotEn(item.spot) : null;
+      const dirLabelSpot = isEn()
+        ? (DIRECTION_EN[item.direction.key]?.label || item.direction.key)
+        : item.direction.label;
       spotMarker.bindPopup(
         createPopupElement(
-          `${item.spot.name}（${item.direction.label}・約${Math.round(item.distanceKm)}km）`,
-          item.spot.catchphrase
+          isEn()
+            ? `${spotEn.name} (${dirLabelSpot} · ~${Math.round(item.distanceKm)} km)`
+            : `${item.spot.name}（${item.direction.label}・約${Math.round(item.distanceKm)}km）`,
+          isEn() ? spotEn.catchphrase : item.spot.catchphrase
         )
       );
       spotMarker.addTo(state.leafletLayerGroup);
@@ -1098,7 +1316,12 @@ function renderSvgFallbackCompass(container, origin, evaluation, sectors) {
   svg.setAttribute('viewBox', '0 0 400 400');
   svg.setAttribute('class', 'svg-compass-fallback');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `${origin.name}を中心にした8方位ガイド図`);
+  svg.setAttribute(
+    'aria-label',
+    isEn()
+      ? `Eight-direction compass centered on ${getOriginDisplayName(origin)}`
+      : `${origin.name}を中心にした8方位ガイド図`
+  );
 
   const cx = 200;
   const cy = 200;
@@ -1139,7 +1362,9 @@ function renderSvgFallbackCompass(container, origin, evaluation, sectors) {
     text.setAttribute('font-size', '11.5');
     text.setAttribute('font-weight', '700');
     text.setAttribute('fill', '#181d29');
-    text.textContent = `${style.icon}${dInfo.label}`;
+    text.textContent = isEn()
+      ? `${style.icon}${DIRECTION_EN[dInfo.key]?.short || dInfo.key}`
+      : `${style.icon}${dInfo.label}`;
     svg.appendChild(text);
   }
 
@@ -1160,6 +1385,7 @@ function renderDirectionList(evaluation, formValues) {
   const ordered = [...evaluation.directions].sort((a, b) => b.score - a.score);
 
   for (const dir of ordered) {
+    const dEn = isEn() ? localizeDirectionEn(dir) : null;
     const card = document.createElement('article');
     card.className = 'direction-card';
     card.dataset.tier = dir.tier;
@@ -1169,17 +1395,19 @@ function renderDirectionList(evaluation, formValues) {
 
     const name = document.createElement('span');
     name.className = 'direction-name';
-    name.textContent = `${dir.label}エリア`;
+    name.textContent = isEn() ? `${dEn.label} Sector` : `${dir.label}エリア`;
 
     const badge = document.createElement('span');
     badge.className = 'direction-badge';
-    badge.textContent = `${getTierMark(dir.tier)} ${stripUiEmoji(dir.badge)}`;
+    badge.textContent = isEn()
+      ? `${getTierMark(dir.tier)} ${dEn.badge}`
+      : `${getTierMark(dir.tier)} ${stripUiEmoji(dir.badge)}`;
 
     top.append(name, badge);
 
     const story = document.createElement('p');
     story.className = 'direction-story';
-    story.textContent = dir.story;
+    story.textContent = isEn() ? dEn.story : dir.story;
 
     card.append(top, story);
 
@@ -1190,11 +1418,19 @@ function renderDirectionList(evaluation, formValues) {
         anchorNote.className = 'direction-anchors-note';
         if (anchorResult.hasLandAnchors) {
           const names = anchorResult.anchors
-            .map((a) => `${a.shortName}（約${Math.round(a.distanceKm)}km）`)
-            .join('・');
-          anchorNote.textContent = `この方角の街・島目安：${names}`;
+            .map((a) =>
+              isEn()
+                ? `${getAnchorDisplayName(a)} (~${Math.round(a.distanceKm)} km)`
+                : `${a.shortName}（約${Math.round(a.distanceKm)}km）`
+            )
+            .join(isEn() ? ' · ' : '・');
+          anchorNote.textContent = isEn()
+            ? `Real towns in this sector: ${names}`
+            : `この方角の街・島目安：${names}`;
         } else {
-          anchorNote.textContent = anchorResult.seaOnlyNotice;
+          anchorNote.textContent = isEn()
+            ? 'This distance band falls mainly over open ocean — try adjusting distance or ferry/flight mode.'
+            : anchorResult.seaOnlyNotice;
         }
         card.appendChild(anchorNote);
       }
@@ -1205,7 +1441,9 @@ function renderDirectionList(evaluation, formValues) {
       const aiBtn = document.createElement('button');
       aiBtn.type = 'button';
       aiBtn.className = 'secondary-btn';
-      aiBtn.textContent = `${dir.label}で AI 旅プランを作る`;
+      aiBtn.textContent = isEn()
+        ? `Create AI Brief for ${dEn.label}`
+        : `${dir.label}で AI 旅プランを作る`;
       aiBtn.addEventListener('click', () => {
         openItineraryDialog(dir, formValues, '');
       });
@@ -1299,10 +1537,12 @@ function matchDestinationsWithRegionalFallback(evaluation, formValues) {
         );
         if (alreadyNear) continue;
 
+        const ancMuni = JAPAN_MUNICIPALITIES.find((m) => m.id === anc.id);
         sortedCurated.push({
           spot: {
             id: `town-${anc.id}`,
             name: `${anc.shortName}エリア`,
+            kana: ancMuni ? ancMuni.kana : '',
             pref: anc.pref,
             lat: anc.lat,
             lng: anc.lng,
@@ -1332,21 +1572,28 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
   grid.replaceChildren();
 
   if (evaluation.topDirections.length === 0) {
-    lead.textContent =
-      'この日は遠出を控えめにし、ご近所のカフェや自宅スパでゆっくり羽を伸ばすのがおすすめの日です。別の日付も試してみてくださいね。';
+    lead.textContent = isEn()
+      ? 'Today favors staying close to home — enjoy a quiet neighborhood café or home spa, or try another weekend date.'
+      : 'この日は遠出を控えめにし、ご近所のカフェや自宅スパでゆっくり羽を伸ばすのがおすすめの日です。別の日付も試してみてくださいね。';
     return;
   }
 
-  const topNames = evaluation.topDirections.map((d) => d.label).join('・');
-  lead.textContent = `「${formValues.origin.name}」から見て追い風が吹く「${topNames}」方面から、条件に合うおでかけ先・街をピックアップしました（直線距離目安）。`;
+  const originDisp = getOriginDisplayName(formValues.origin);
+  const topNames = evaluation.topDirections
+    .map((d) => (isEn() ? DIRECTION_EN[d.key]?.label || d.key : d.label))
+    .join(isEn() ? ' & ' : '・');
+  lead.textContent = isEn()
+    ? `Curated towns and retreats along your auspicious ${topNames} directions from ${originDisp} (straight-line distance).`
+    : `「${formValues.origin.name}」から見て追い風が吹く「${topNames}」方面から、条件に合うおでかけ先・街をピックアップしました（直線距離目安）。`;
 
   if (matchedSpots.length === 0) {
     const emptyBox = document.createElement('div');
     emptyBox.className = 'empty-spots-box';
 
     const msg = document.createElement('p');
-    msg.textContent =
-      'この方角の指定距離内は海域が中心となっています。距離感の目安を変えるか、下のボタンから海沿いドライブ・船旅プランをAIで作ってみましょう！';
+    msg.textContent = isEn()
+      ? 'This distance range falls mainly over open ocean. Try another distance band or generate a coastal/ferry AI itinerary below.'
+      : 'この方角の指定距離内は海域が中心となっています。距離感の目安を変えるか、下のボタンから海沿いドライブ・船旅プランをAIで作ってみましょう！';
 
     const btnWrap = document.createElement('div');
     btnWrap.className = 'mood-chips';
@@ -1354,7 +1601,9 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'primary-btn';
-      btn.textContent = `${dir.label}エリアの旅のしおりを AI で作る`;
+      btn.textContent = isEn()
+        ? `Create AI Itinerary for ${DIRECTION_EN[dir.key]?.label || dir.key}`
+        : `${dir.label}エリアの旅のしおりを AI で作る`;
       btn.addEventListener('click', () => openItineraryDialog(dir, formValues, ''));
       btnWrap.appendChild(btn);
     }
@@ -1365,6 +1614,13 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
   }
 
   for (const item of matchedSpots) {
+    const spotEn = localizeSpotEn(item.spot);
+    const dirLabel = isEn()
+      ? DIRECTION_EN[item.direction.key]?.label || item.direction.key
+      : item.direction.label;
+    const spotName = isEn() ? spotEn.name : item.spot.name;
+    const spotPref = isEn() ? spotEn.pref : item.spot.pref;
+
     const article = document.createElement('article');
     article.className = 'spot-card';
 
@@ -1375,16 +1631,18 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
     const pill = document.createElement('span');
     pill.className = 'spot-dir-pill';
     pill.dataset.tier = item.direction.tier;
-    pill.textContent = `${getTierMark(item.direction.tier)} ${item.direction.label}`;
+    pill.textContent = `${getTierMark(item.direction.tier)} ${dirLabel}`;
 
     const dist = document.createElement('span');
     dist.className = 'spot-distance';
-    dist.textContent = `${item.spot.pref} ・ 直線約${Math.round(item.distanceKm)}km`;
+    dist.textContent = isEn()
+      ? `${spotPref} · ~${Math.round(item.distanceKm)} km`
+      : `${item.spot.pref} ・ 直線約${Math.round(item.distanceKm)}km`;
 
     metaRow.append(pill, dist);
 
     const h3 = document.createElement('h3');
-    h3.textContent = item.spot.name;
+    h3.textContent = spotName;
 
     header.append(metaRow, h3);
 
@@ -1393,18 +1651,21 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
 
     const catchP = document.createElement('p');
     catchP.className = 'spot-catch';
-    catchP.textContent = item.spot.catchphrase;
+    catchP.textContent = isEn() ? spotEn.catchphrase : item.spot.catchphrase;
 
     const highlightsP = document.createElement('p');
     highlightsP.className = 'spot-highlights';
-    highlightsP.textContent = `見どころ：${item.spot.highlights}`;
+    highlightsP.textContent = isEn()
+      ? `Highlights: ${spotEn.highlights}`
+      : `見どころ：${item.spot.highlights}`;
 
     bodyGroup.append(catchP, highlightsP);
 
     const footer = document.createElement('footer');
 
-    const queryText =
-      item.spot.searchQueryOverride || `${item.spot.name} ${item.spot.pref}`;
+    const queryText = isEn()
+      ? `${spotName} ${spotPref} Japan`
+      : item.spot.searchQueryOverride || `${item.spot.name} ${item.spot.pref}`;
     const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
       queryText
     )}`;
@@ -1413,23 +1674,26 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
     mapsLink.target = '_blank';
     mapsLink.rel = 'noopener noreferrer';
     mapsLink.className = 'secondary-btn';
-    mapsLink.textContent = 'Google マップで見る ↗';
+    mapsLink.textContent = isEn() ? 'Open in Google Maps ↗' : 'Google マップで見る ↗';
     const mapsSrSpan = document.createElement('span');
     mapsSrSpan.className = 'visually-hidden';
-    mapsSrSpan.textContent = `（${item.spot.name}）`;
+    mapsSrSpan.textContent = ` (${spotName})`;
     mapsLink.appendChild(mapsSrSpan);
 
     const aiBtn = document.createElement('button');
     aiBtn.type = 'button';
     aiBtn.className = 'secondary-btn';
-    aiBtn.textContent = 'AI 旅のしおり作成';
+    aiBtn.textContent = isEn() ? 'Create AI Brief' : 'AI 旅のしおり作成';
     const aiSrSpan = document.createElement('span');
     aiSrSpan.className = 'visually-hidden';
-    aiSrSpan.textContent = `（${item.spot.name}）`;
+    aiSrSpan.textContent = ` (${spotName})`;
     aiBtn.appendChild(aiSrSpan);
 
     aiBtn.addEventListener('click', () => {
-      openItineraryDialog(item.direction, formValues, `${item.spot.pref} ${item.spot.name}`);
+      openItineraryDialog(item.direction, formValues, {
+        ja: `${item.spot.pref} ${item.spot.name}`,
+        en: `${spotEn.name}, ${spotEn.pref}`,
+      });
     });
 
     footer.append(mapsLink, aiBtn);
@@ -1438,22 +1702,37 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
   }
 }
 
-function openItineraryDialog(direction, formValues, targetSpotName) {
+function openItineraryDialog(direction, formValues, targetSpot = '') {
   const sectorGeo = state.lastSectorsByKey[direction.key];
   if (!sectorGeo) return;
 
+  state.lastDialogArgs = { direction, formValues, targetSpot };
+  const resolvedTargetName =
+    typeof targetSpot === 'object' && targetSpot !== null
+      ? isEn()
+        ? targetSpot.en || ''
+        : targetSpot.ja || ''
+      : targetSpot || '';
   const anchorRes = state.lastLandAnchorsByKey[direction.key];
+  const enrichedAnchors = (anchorRes?.anchors || []).map((a) => ({
+    ...a,
+    nameEn: getAnchorFullName(a),
+  }));
 
   const { prompt, mcpStructuredPayload } = buildGoogleMapsMcpBridgePayload({
-    origin: formValues.origin,
+    origin: {
+      ...formValues.origin,
+      nameEn: getOriginDisplayName(formValues.origin),
+    },
     travelDate: formValues.travelDate,
     tripStyle: formValues.tripStyle,
     transportMode: formValues.transportMode,
     selectedMoodIds: formValues.selectedMoodIds,
     direction,
     sectorGeo,
-    landAnchors: anchorRes?.anchors || [],
-    targetSpotName,
+    landAnchors: enrichedAnchors,
+    targetSpotName: resolvedTargetName,
+    lang: state.lang,
   });
 
   const promptEl = document.getElementById('generated-prompt');
@@ -1466,7 +1745,9 @@ function openItineraryDialog(direction, formValues, targetSpotName) {
   feedbackEl.textContent = '';
 
   const dialog = document.getElementById('itinerary-dialog');
-  dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+  }
 }
 
 function initDialogCopyButton() {
@@ -1486,12 +1767,108 @@ function initDialogCopyButton() {
   copyBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(promptEl.value);
-      feedbackEl.textContent = '✓ コピーしました！お好きなAIに貼り付けてください';
+      feedbackEl.textContent = t().copySuccess;
     } catch {
       promptEl.select();
-      feedbackEl.textContent = 'テキストを選択しました。コピーしてご利用ください';
+      feedbackEl.textContent = t().copyFallback;
     }
   });
+}
+
+function applyStaticTranslations() {
+  const copy = t();
+  document.documentElement.lang = state.lang;
+  document.title = copy.pageTitle;
+  const metaDesc = document.querySelector('meta[name="description"]');
+  if (metaDesc) metaDesc.setAttribute('content', copy.metaDescription);
+
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    const key = el.getAttribute('data-i18n');
+    if (typeof copy[key] === 'string') {
+      el.textContent = copy[key];
+    }
+  }
+
+  const searchInput = document.getElementById('origin-search-input');
+  if (searchInput) searchInput.placeholder = copy.searchPlaceholder;
+
+  const closeBtn = document.getElementById('dialog-close-btn');
+  if (closeBtn) closeBtn.setAttribute('aria-label', copy.dialogCloseAria);
+
+  const legendEl = document.querySelector('.map-legend');
+  if (legendEl) {
+    legendEl.setAttribute(
+      'aria-label',
+      isEn() ? 'Map color and pattern legend' : '地図のカラーと模様ガイド'
+    );
+  }
+  const mapEl = document.getElementById('map-canvas');
+  if (mapEl) {
+    mapEl.setAttribute(
+      'aria-label',
+      isEn() ? 'Auspicious travel direction map' : '開運おでかけエリアマップ'
+    );
+  }
+
+  const sisterHref = isEn()
+    ? 'https://osamun-tri-anchor.github.io/kippo-days/?lang=en'
+    : 'https://osamun-tri-anchor.github.io/kippo-days/';
+  for (const id of ['sister-days-top-link', 'sister-days-footer-link']) {
+    const link = document.getElementById(id);
+    if (link) link.href = sisterHref;
+  }
+
+  for (const btn of document.querySelectorAll('.lang-btn')) {
+    btn.setAttribute('aria-pressed', btn.dataset.lang === state.lang ? 'true' : 'false');
+  }
+
+  populatePrefectureSelect(state.currentOrigin.pid || 13);
+  populateMunicipalitySelect(state.currentOrigin.pid || 13, state.currentOrigin.muniId || '');
+  renderStationChips();
+  renderChoiceGroups();
+  document.getElementById('current-origin-label').textContent = getOriginDisplayName(
+    state.currentOrigin
+  );
+  document.getElementById('current-origin-coords').textContent = formatOriginCoords(
+    state.currentOrigin
+  );
+  updateSavedOriginUiState();
+  setMapPickMode(state.mapPickMode);
+}
+
+function setLanguage(newLang) {
+  if (newLang !== 'ja' && newLang !== 'en') return;
+  if (state.lang === newLang) return;
+  state.lang = newLang;
+  try {
+    window.localStorage.setItem(LANG_STORAGE_KEY, newLang);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('lang', newLang);
+    window.history.replaceState({}, '', url.toString());
+  } catch {
+    // ignore history errors
+  }
+  document.getElementById('origin-search-status').textContent = '';
+  document.getElementById('origin-search-results').hidden = true;
+  applyStaticTranslations();
+  runPlanner({ recenterMap: false });
+  if (state.lastDialogArgs && document.getElementById('itinerary-dialog').open) {
+    openItineraryDialog(
+      state.lastDialogArgs.direction,
+      getSelectedFormValues(),
+      state.lastDialogArgs.targetSpot
+    );
+  }
+}
+
+function initLanguageSwitch() {
+  for (const btn of document.querySelectorAll('.lang-btn')) {
+    btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+  }
 }
 
 function runPlanner({ recenterMap = true } = {}) {
@@ -1543,4 +1920,6 @@ function runPlanner({ recenterMap = true } = {}) {
 
 initFormControls();
 initDialogCopyButton();
+initLanguageSwitch();
+applyStaticTranslations();
 runPlanner({ recenterMap: true });
