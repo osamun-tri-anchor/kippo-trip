@@ -15,6 +15,7 @@ import {
   buildDirectionalBoard,
   getPersonProfile,
   evaluateTravelDirections,
+  findNearbyOpenDates,
 } from '../src/core/kyusei.js';
 
 test('国立天文台 令和8年(2026) 暦要項の節入り日時と数分以内で一致すること', () => {
@@ -123,18 +124,19 @@ test('2026年の日盤における陰遁・陽遁切替日（6/19, 12/16）が�
   assert.equal(d1217.centerStar, 2);
 });
 
-test('副盤（宿泊時の年盤・日帰り時の月盤）が凶殺の方位は決して開運エリア（best/good）に推薦されないこと', () => {
-  // 2026年は年盤で南＝五黄殺、北＝暗剣殺＆歳破。宿泊旅ではどの月でも北・南は必ず rest になること
+test('副盤（宿泊時の日盤・日帰り時の月盤）が凶殺の方位は決して開運エリア（best/good）に推薦されないこと', () => {
+  // 2027-01-06 の日盤は中宮四緑：北西＝五黄殺、南東＝暗剣殺。宿泊旅でも出発日の凶殺方位は必ず rest になること
   const overnight = evaluateTravelDirections({
-    birthDate: '1985-06-15',
-    travelDate: '2026-07-15',
+    birthDate: '1951-03-10',
+    travelDate: '2027-01-06',
     tripStyle: 'overnight',
   });
-  const northOvernight = overnight.directions.find((d) => d.key === 'N');
-  const southOvernight = overnight.directions.find((d) => d.key === 'S');
-  assert.equal(northOvernight.tier, 'rest');
-  assert.equal(southOvernight.tier, 'rest');
-  assert.ok(!overnight.topDirections.some((d) => d.key === 'N' || d.key === 'S'));
+  assert.equal(overnight.boardsInternal.dayCenter, 4);
+  for (const tabooKey of ['NW', 'SE']) {
+    const dir = overnight.directions.find((d) => d.key === tabooKey);
+    assert.equal(dir.tier, 'rest', `Expected ${tabooKey} to rest, got ${dir.tier}`);
+  }
+  assert.ok(!overnight.topDirections.some((d) => d.key === 'NW' || d.key === 'SE'));
 
   // 2026年12月12日（12月節：南＝月破、東＝月盤五黄殺、西＝月盤暗剣殺）の日帰り旅でも、それらが best/good に入らないこと
   const daytrip = evaluateTravelDirections({
@@ -201,4 +203,50 @@ test('UXトンマナ検証ゲート：全本命星のユーザー向け文言に
       }
     }
   }
+});
+
+test('宿泊旅は年盤を使わず「月盤（主）＋日盤（副）」で判定すること', () => {
+  // 1951-03-10生（本命四緑）× 2027-01-06：年盤（中宮一白・午年）では南＝五黄殺、北＝暗剣殺＆歳破、北東＝本命殺、南西＝本命的殺。
+  // 旧実装は年盤の凶殺と月盤の凶殺を合算して8方位すべてがお休みになっていた。
+  const result = evaluateTravelDirections({
+    birthDate: '1951-03-10',
+    travelDate: '2027-01-06',
+    tripStyle: 'overnight',
+  });
+  assert.equal(result.boardsInternal.yearCenter, 1);
+  assert.equal(result.boardsInternal.monthCenter, 6);
+  assert.equal(result.allResting, false);
+  // 年盤の五黄殺（南）は宿泊旅の判定に影響しない
+  assert.notEqual(result.directions.find((d) => d.key === 'S').tier, 'rest');
+  assert.ok(result.topDirections.length > 0);
+});
+
+test('1枚の盤だけで判定する日帰り旅では、8方位すべてがお休みになることはないこと', () => {
+  const births = ['1951-03-10', '1968-11-25', '1985-06-15', '1994-06-15', '2003-01-15'];
+  for (const birthDate of births) {
+    for (let i = 0; i < 120; i += 3) {
+      const travelDate = new Date(Date.UTC(2027, 0, 1) + i * 86400000).toISOString().slice(0, 10);
+      const result = evaluateTravelDirections({ birthDate, travelDate, tripStyle: 'daytrip' });
+      assert.equal(result.allResting, false, `${birthDate} × ${travelDate}`);
+    }
+  }
+});
+
+test('全方位お休みの日には、前後の近い日付からおすすめ方位が出る日を提案できること', () => {
+  // 1951-03-10生 × 2027-01-10（宿泊）は月盤と日盤の凶殺が重なり全方位お休み
+  const params = { birthDate: '1951-03-10', travelDate: '2027-01-10', tripStyle: 'overnight' };
+  const result = evaluateTravelDirections(params);
+  assert.equal(result.allResting, true);
+  assert.equal(result.topDirections.length, 0);
+
+  const candidates = findNearbyOpenDates(params);
+  assert.ok(candidates.length > 0 && candidates.length <= 3);
+  for (const c of candidates) {
+    const check = evaluateTravelDirections({ ...params, travelDate: c.date });
+    assert.ok(check.topDirections.length > 0, `${c.date} should have recommendations`);
+    assert.deepEqual(c.topDirectionKeys, check.topDirections.map((d) => d.key));
+  }
+  // 日付順に並ぶこと
+  const sorted = [...candidates].sort((a, b) => a.date.localeCompare(b.date));
+  assert.deepEqual(candidates, sorted);
 });

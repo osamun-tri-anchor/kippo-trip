@@ -378,9 +378,10 @@ export function evaluateTravelDirections({
   const monthBoard = buildDirectionalBoard(monthStar, cal.monthBranchIndex);
   const dayBoard = buildDirectionalBoard(dayMeta.centerStar, dayMeta.dayBranchIndex);
 
-  // 日帰り旅は「日盤（主）＋月盤（副）」、お泊まり旅は「月盤（主）＋年盤（副）」で評価
+  // 日帰り旅は「日盤（主）＋月盤（副）」、お泊まり旅は「月盤（主）＋日盤（副＝出発日）」で評価。
+  // 年盤は引越し・長期移転向けの基準のため、短期の旅行判定には用いない（年盤自体は boardsInternal に参考値として残す）。
   const primaryBoard = tripStyle === 'overnight' ? monthBoard : dayBoard;
-  const secondaryBoard = tripStyle === 'overnight' ? yearBoard : monthBoard;
+  const secondaryBoard = tripStyle === 'overnight' ? dayBoard : monthBoard;
 
   const directions = DIRECTIONS.map((dir) => {
     const primary = evaluateSingleBoardDirection(
@@ -401,7 +402,8 @@ export function evaluateTravelDirections({
     let score;
 
     // 主盤が凶殺の場合は必ずお休み方位。
-    // 副盤が凶殺の場合も、宿泊旅（年盤凶殺）はお休み方位、日帰り旅（月盤凶殺）は吉方位から除外する安全設計。
+    // 副盤が凶殺の場合も、宿泊旅（出発日の日盤凶殺）はお休み方位、日帰り旅（月盤凶殺）は吉方位から除外する安全設計。
+    // 宿泊旅の副盤は日ごとに変わるため、全方位がお休みになっても出発日をずらせば解消できる。
     if (primary.status === 'rest') {
       tier = 'rest';
       score = 0;
@@ -464,5 +466,48 @@ export function evaluateTravelDirections({
     },
     directions,
     topDirections: sortedRecommendations,
+    allResting: directions.every((d) => d.tier === 'rest'),
   };
+}
+
+/**
+ * 全方位がお休みになった日のために、前後の近い日付からおすすめ方位（best/good）が出る日を探す。
+ * 宿泊旅は副盤＝出発日の日盤なので、数日ずらすだけで解消することが多い。
+ *
+ * @param {object} params
+ * @param {string} params.birthDate "YYYY-MM-DD"
+ * @param {string} params.travelDate "YYYY-MM-DD"
+ * @param {'daytrip' | 'overnight'} [params.tripStyle='daytrip']
+ * @param {number} [params.searchDays=14] 前後に探す日数
+ * @param {number} [params.limit=3] 返す候補数
+ * @returns {{ date: string, offsetDays: number, topDirectionKeys: string[] }[]}
+ */
+export function findNearbyOpenDates({
+  birthDate,
+  travelDate,
+  tripStyle = 'daytrip',
+  searchDays = 14,
+  limit = 3,
+}) {
+  const { year, month, day } = parseIsoDateParts(travelDate);
+  const baseMs = Date.UTC(year, month - 1, day);
+  const results = [];
+
+  // 後ろ（未来）を優先しつつ、近い順に +1, -1, +2, -2 … と探す
+  for (let n = 1; n <= searchDays && results.length < limit; n++) {
+    for (const offsetDays of [n, -n]) {
+      if (results.length >= limit) break;
+      const date = new Date(baseMs + offsetDays * 86400000).toISOString().slice(0, 10);
+      const evaluation = evaluateTravelDirections({ birthDate, travelDate: date, tripStyle });
+      if (evaluation.topDirections.length > 0) {
+        results.push({
+          date,
+          offsetDays,
+          topDirectionKeys: evaluation.topDirections.map((d) => d.key),
+        });
+      }
+    }
+  }
+
+  return results.sort((a, b) => a.date.localeCompare(b.date));
 }

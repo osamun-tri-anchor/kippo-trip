@@ -1,4 +1,4 @@
-import { evaluateTravelDirections } from '../core/kyusei.js?v=4';
+import { DIRECTIONS, evaluateTravelDirections, findNearbyOpenDates } from '../core/kyusei.js?v=5';
 import {
   COMPASS_STYLE_PRESETS,
   DISTANCE_BAND_PRESETS,
@@ -951,6 +951,76 @@ function renderPersonBanner(evaluation, origin, transportMode) {
   container.append(badge, title, sub, motifsWrap);
 }
 
+const DIRECTION_LABEL_JA = Object.fromEntries(DIRECTIONS.map((d) => [d.key, d.label]));
+
+function formatShortDate(isoDate) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const wdJa = ['日', '月', '火', '水', '木', '金', '土'][weekday];
+  const wdEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][weekday];
+  return isEn() ? `${wdEn}, ${m}/${d}` : `${m}月${d}日（${wdJa}）`;
+}
+
+/** 全方位がお休みになった日に、理由のやさしい説明と近い日付の候補を出す */
+function renderAllRestNotice(evaluation, formValues) {
+  const box = document.getElementById('all-rest-notice');
+  box.replaceChildren();
+  if (!evaluation.allResting) {
+    box.hidden = true;
+    return;
+  }
+
+  const candidates = findNearbyOpenDates({
+    birthDate: formValues.birthDate,
+    travelDate: formValues.travelDate,
+    tripStyle: formValues.tripStyle,
+  });
+
+  const title = document.createElement('p');
+  title.className = 'all-rest-title';
+  title.textContent = isEn()
+    ? 'Every direction is resting on this date'
+    : 'この日はどの方角もお休みモードです';
+
+  const body = document.createElement('p');
+  body.className = 'all-rest-body';
+  if (candidates.length > 0) {
+    body.textContent = isEn()
+      ? 'The day-to-day flow and the monthly flow overlap so that no direction gets a tailwind. Shifting your start date slightly usually opens things up — try one of these nearby dates:'
+      : 'この日は「その日の流れ」と「月の流れ」が重なって、どの方角にも追い風が吹きにくい日です。出発日を少しずらすと、おすすめの方角が出てきます。近い日付の候補はこちら：';
+  } else {
+    body.textContent = isEn()
+      ? 'This stretch of days is quiet in every direction. Try a date in another month, or keep it light with a trip close to home.'
+      : 'この前後はどの方角も落ち着いている時期です。別の月の日付を試すか、今回はご近所でのんびり過ごすのがおすすめです。';
+  }
+
+  box.append(title, body);
+
+  if (candidates.length > 0) {
+    const dates = document.createElement('div');
+    dates.className = 'all-rest-dates';
+    for (const c of candidates) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'secondary-btn';
+      const dirNames = c.topDirectionKeys
+        .map((k) => (isEn() ? DIRECTION_EN[k]?.label || k : DIRECTION_LABEL_JA[k] || k))
+        .join(isEn() ? ' & ' : '・');
+      btn.textContent = isEn()
+        ? `${formatShortDate(c.date)} — ${dirNames}`
+        : `${formatShortDate(c.date)} ・ ${dirNames}`;
+      btn.addEventListener('click', () => {
+        document.getElementById('travel-date').value = c.date;
+        runPlanner({ recenterMap: false });
+      });
+      dates.appendChild(btn);
+    }
+    box.appendChild(dates);
+  }
+
+  box.hidden = false;
+}
+
 function ensureSvgPatterns(svgEl) {
   if (!svgEl || svgEl.querySelector('#kippo-svg-defs')) return;
   const ns = 'http://www.w3.org/2000/svg';
@@ -1613,6 +1683,12 @@ function renderSpotCards(matchedSpots, evaluation, formValues) {
   grid.replaceChildren();
 
   if (evaluation.topDirections.length === 0) {
+    if (evaluation.allResting) {
+      lead.textContent = isEn()
+        ? 'Every direction is resting on this date. Pick one of the nearby dates suggested above to see recommended destinations.'
+        : 'この日はどの方角もお休みのため、おでかけ先の提案は控えています。上に出ている近い日付の候補を選ぶと、おすすめのおでかけ先が表示されます。';
+      return;
+    }
     lead.textContent = isEn()
       ? 'Today favors staying close to home — enjoy a quiet neighborhood café or home spa, or try another weekend date.'
       : 'この日は遠出を控えめにし、ご近所のカフェや自宅スパでゆっくり羽を伸ばすのがおすすめの日です。別の日付も試してみてくださいね。';
@@ -1947,6 +2023,7 @@ function runPlanner({ recenterMap = true } = {}) {
   const matchedSpots = matchDestinationsWithRegionalFallback(evaluation, formValues);
 
   renderPersonBanner(evaluation, formValues.origin, formValues.transportMode);
+  renderAllRestNotice(evaluation, formValues);
   renderMap(
     formValues.origin,
     evaluation,

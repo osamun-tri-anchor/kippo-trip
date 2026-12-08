@@ -71,7 +71,7 @@ test('Kippo Trip MCP サーバーの stdio ハンドシェイク・4ツール・
         name: 'get_auspicious_travel_plan',
         arguments: {
           birthDate: '1997-05-15',
-          travelDate: '2026-12-12',
+          travelDate: '2026-12-13',
           originQuery: '東京駅',
           tripStyle: 'overnight',
           transportMode: 'flight',
@@ -87,7 +87,7 @@ test('Kippo Trip MCP サーバーの stdio ハンドシェイク・4ツール・
         name: 'check_destination_direction',
         arguments: {
           birthDate: '1997-05-15',
-          travelDate: '2026-12-12',
+          travelDate: '2026-12-13',
           originQuery: '東京駅',
           destinationQuery: '屋久島',
           tripStyle: 'overnight',
@@ -179,7 +179,7 @@ test('Kippo Trip MCP サーバーの stdio ハンドシェイク・4ツール・
   assert.equal(byId[6].result.isError, false);
   const yakushimaCheck = JSON.parse(byId[6].result.content[0].text);
   assert.equal(yakushimaCheck.directionKey, 'SW');
-  assert.equal(yakushimaCheck.tier, 'good');
+  assert.equal(yakushimaCheck.tier, 'best');
   assert.ok(yakushimaCheck.distanceKm > 950 && yakushimaCheck.distanceKm < 1100);
 
   // 7: list_curated_spots_in_direction (今治 -> 北東)

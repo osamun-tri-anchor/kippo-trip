@@ -903,6 +903,42 @@
     font-weight: 700;
   }
 
+  .all-rest-notice {
+    background-color: var(--tier-rest-bg);
+    border: 1.5px solid var(--tier-rest-border);
+    color: var(--tier-rest-text);
+    border-radius: var(--radius-sharp);
+    padding: 0.9rem 1.1rem;
+    margin-block: 1rem;
+    display: grid;
+    gap: 0.6rem;
+
+    &[hidden] {
+      display: none;
+    }
+
+    .all-rest-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .all-rest-body {
+      font-size: 0.86rem;
+      line-height: 1.7;
+    }
+
+    .all-rest-dates {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .secondary-btn {
+      white-space: normal;
+      text-align: start;
+    }
+  }
+
   .map-canvas {
     inline-size: 100%;
     block-size: clamp(390px, 56vh, 540px);
