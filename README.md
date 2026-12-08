@@ -108,6 +108,41 @@ node bin/kippo-cli.mjs --birth 1997-05-15 --date 2026-12-12 --origin 今治 --tr
 
 ---
 
+## ⚖️ 吉凶判定の方針（流派について）
+
+九星気学は大正期に体系化されて以降、多くの会派・先生ごとに枝分かれしており、どれか一つが「正統」と決まっているわけではありません。Kippo Trip は**特定の流派には属さず**、次の方針で判定規則を選んでいます。
+
+1. **主な流派で共通している規則だけを採用する**
+2. **流派によって意見が分かれる点は、慎重な側（凶方位を避ける側）に寄せる**
+3. **鑑定の厳密さを競う道具ではなく、旅のきっかけづくりを目的とする**（結果は娯楽・参考情報としてお楽しみください）
+
+### 採用している共通規則
+
+* **大凶方位**：五黄殺・暗剣殺・破（歳破／月破／日破）・本命殺・本命的殺
+* **吉方位**：本命星に対して相生（生気・退気）または比和の星が回る方位。月命星とも相性が良い方位を「いちおし」とします
+* **盤の重さ**：年盤 ＞ 月盤 ＞ 日盤。旅の長さに応じて主に見る盤を変えます
+
+| 旅のスタイル | 主に見る盤（凶なら「お休み」） | 補助の盤 | 補助の盤が凶のとき |
+| :--- | :--- | :--- | :--- |
+| 日帰り | 日盤 | 月盤 | 「ふだん通り」に格下げ（おすすめから除外） |
+| お泊まり（1泊〜） | 月盤 | 日盤（出発日） | 「お休み」 |
+
+年盤は引越し・移住など長期の移転で重視される盤のため、短期の旅行判定には用いていません（内部の参考値としてのみ算出）。
+
+### 流派で分かれる点と、本プロジェクトの選択
+
+| 論点 | 本プロジェクトの選択 |
+| :--- | :--- |
+| お泊まり旅で出発日の日盤の凶をどこまで避けるか | 「お休み」にする（慎重側） |
+| 月命殺・月命的殺の扱い | 小さな凶として扱い、「ふだん通り」に格下げ |
+| 陰遁期間の日盤の星の配置 | 年盤・月盤と同じく順行で配置 |
+| 約11年に1度の240日区間（閏）の扱い | 次の切替甲子日までそのまま継続計算（上記参照） |
+| 小児殺・定位対冲など、その他の凶 | 判定に用いない |
+
+お泊まり旅では、月盤と日盤の凶が重なって**8方位すべてが「お休み」になる日**があります（試算では約8%）。日盤は毎日変わるため、その場合は前後の近い日付からおすすめ方位が出る日を自動で案内します（多くは前後1日で解消します）。
+
+---
+
 ## 🤝 コントリビュート歓迎
 
 おすすめスポットの提案（非エンジニア大歓迎！）やコード改善の方法は [CONTRIBUTING.md](./CONTRIBUTING.md) をご覧ください。
@@ -120,6 +155,7 @@ node bin/kippo-cli.mjs --birth 1997-05-15 --date 2026-12-12 --origin 今治 --tr
 
 - **Zero-Hallucination Core**: Deterministic *24 Sekki* solar-term calculation (verified within minutes against NAOJ ephemeris), Year/Month/Day boards (*Yoton/Inton*), Japanese geomagnetic declination, geodesic/rhumb-line polygons, and sea-avoiding real-town anchor snapping across all **1,916 Japanese municipalities** (CC0 data).
 - **Editorial & Accessible Web UI**: Zero-cost static web app (GSI Pale Map + OpenStreetMap + offline SVG fallback), CUD colorblind-safe palette with distinct line/hatch/dot textures & on-map pill labels (WCAG AAA verified), supporting Car / Transit / Flight (up to 2,200 km) / Ferry modes.
+- **School-Neutral Judgment Policy**: Not affiliated with any particular Kigaku school. Uses only rules shared across major schools (major taboo directions, element harmony, board weight Year > Month > Day); day trips are judged by the Day board (Month as secondary), overnight trips by the Month board (departure-day Day board as secondary). Where schools disagree, the cautious option is chosen. Intended for travel inspiration and entertainment.
 - **Zero-Dependency MCP Server (`mcp/server.mjs`)**: Standard stdio JSON-RPC 2.0 server with 4 deterministic tools (`resolve_japan_origin`, `get_auspicious_travel_plan`, `check_destination_direction`, `list_curated_spots_in_direction`) and built-in Maps API call-budget optimization guidance (`kippo-trip.maps-mcp-request.v2`).
 
 ## 📄 License & Open Data Credits
