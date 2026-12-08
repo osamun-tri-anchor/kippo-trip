@@ -6,7 +6,7 @@
  * へ安全にバトンタッチできる構造化データを返す。
  */
 
-import { evaluateTravelDirections } from '../src/core/kyusei.js';
+import { evaluateTravelDirections, findNearbyOpenDates } from '../src/core/kyusei.js';
 import {
   COMPASS_STYLE_PRESETS,
   DISTANCE_BAND_PRESETS,
@@ -438,6 +438,15 @@ export function executeMcpTool(toolName, args = {}) {
       },
       auspiciousDirections,
       restDirections,
+      allDirectionsResting: evaluation.allResting,
+      // 全方位お休みの日は、前後の近い日付でおすすめ方位が出る日を提案材料として返す
+      nearbyOpenDates: evaluation.allResting
+        ? findNearbyOpenDates({
+            birthDate: args.birthDate,
+            travelDate: args.travelDate,
+            tripStyle: opts.tripStyle,
+          })
+        : [],
       nextGoogleMapsMcpSteps: {
         targetServerEndpoint: 'https://mapstools.googleapis.com/mcp',
         recommendedToolSequence: [
