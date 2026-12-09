@@ -1,0 +1,10 @@
+# Cloudflare Workers 設定（kippo-trip の MCP を URL で公開する）
+# 公開手順: docs/remote-mcp.md
+name = "kippo-trip-mcp"
+main = "worker/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+# 受け取った生年月日・住所が残らないよう、Workers Logs は無効のままにする
+[observability]
+enabled = false

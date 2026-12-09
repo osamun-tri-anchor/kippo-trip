@@ -1,6 +1,6 @@
 {
   "name": "kippo-trip",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Weekend lucky-direction travel guide & zero-dependency MCP server designed to pair with Google Maps Platform MCP.",
   "type": "module",
   "license": "MIT",
@@ -11,16 +11,20 @@
   },
   "bin": {
     "kippo-trip": "./bin/kippo-cli.mjs",
-    "kippo-trip-mcp": "./mcp/server.mjs"
+    "kippo-trip-mcp": "./mcp/server.mjs",
+    "kippo-trip-mcp-http": "./mcp/http-server.mjs"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "mcp": "node ./mcp/server.mjs",
+    "mcp:http": "node ./mcp/http-server.mjs",
+    "deploy:worker": "npx wrangler deploy",
     "serve": "python3 -m http.server 8787"
   },
   "keywords": [
     "google-maps",
     "mcp",
+    "streamable-http",
     "nine-star-ki",
     "kyusei-kigaku",
     "travel-planner",

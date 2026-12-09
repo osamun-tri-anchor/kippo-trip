@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "kippo-trip": {
+      "url": "https://kippo-trip-mcp.YOUR_SUBDOMAIN.workers.dev/mcp"
+    },
+    "maps-experience-agent-tools": {
+      "url": "https://mapstools.googleapis.com/mcp",
+      "headers": {
+        "X-Goog-Api-Key": "YOUR_MAPS_DEMO_KEY_OR_API_KEY"
+      }
+    }
+  }
+}
