@@ -33,6 +33,8 @@ const ANCHOR_CANDIDATE_MUNICIPALITIES = JAPAN_MUNICIPALITIES.filter(
  * @param {{ minKm: number, maxKm: number, sampleKm: number[] }} distanceBand
  * @param {'geodesic' | 'rhumb'} [lineType='geodesic']
  * @param {number} [maxCount=3]
+ * @param {((muni: { pref: string, city: string }) => boolean) | null} [candidateFilter=null]
+ *   候補にしてよい市区町村だけ true を返す関数（例：車・電車の旅で海の向こうの陸塊を除く）
  */
 export function resolveLandAnchorsForSector(
   originLat,
@@ -40,7 +42,8 @@ export function resolveLandAnchorsForSector(
   sector,
   distanceBand,
   lineType = 'geodesic',
-  maxCount = 3
+  maxCount = 3,
+  candidateFilter = null
 ) {
   const inBandMatches = [];
   const widerMatches = [];
@@ -50,6 +53,7 @@ export function resolveLandAnchorsForSector(
   const maxWide = Math.max(distanceBand.maxKm * 2.2, 260);
 
   for (const muni of ANCHOR_CANDIDATE_MUNICIPALITIES) {
+    if (candidateFilter && !candidateFilter(muni)) continue;
     const { azimuthDeg, distanceKm } = calculateBearingAndDistance(
       originLat,
       originLng,

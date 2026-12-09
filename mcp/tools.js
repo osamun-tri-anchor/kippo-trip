@@ -15,6 +15,12 @@ import {
 } from '../src/core/geo.js';
 import { resolveLandAnchorsForSector } from '../src/core/land-anchors.js';
 import {
+  landmassAt,
+  landmassOfPref,
+  isReachableOverland,
+  isSpotReachable,
+} from '../src/core/landmass.js';
+import {
   DEPARTURE_PRESETS,
   MOOD_TAGS,
   TRANSPORT_MODES,
@@ -27,6 +33,54 @@ import {
 import { buildGoogleMapsMcpBridgePayload } from './maps-prompt-bridge.js';
 
 const VALID_DIRECTION_KEYS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+const EDITORIAL_TONE_GUIDANCE =
+  '回答では専門的な占い用語や怖い漢字表現は一切使わず、旅行雑誌の編集者のようにワクワクする言葉づかいで提案してください。';
+
+const DIRECTION_COVERAGE_NOTE =
+  '8方位は「おすすめ」（auspiciousDirections）・「ふつう」（neutralDirections：出かけても差し支えないが、後押しは弱い方角）・「お休み」（restDirections）のどれか1つに分類されます。';
+
+/** 気分タグを紹介文に反映するための言い回し */
+const MOOD_STORY_PHRASES = {
+  shrine: '神社やパワースポット',
+  onsen: '温泉やスパ',
+  cafe: 'カフェやスイーツ',
+  nature: '海や自然の絶景',
+};
+
+/** 気分タグが指定されたときは、紹介文の「何を目的に出かけるか」を選ばれた気分に差し替える */
+function applyMoodFocusToStory(story, moods) {
+  const phrases = moods.map((m) => MOOD_STORY_PHRASES[m]).filter(Boolean);
+  if (phrases.length === 0) return story;
+  const [firstSentence] = story.split('。');
+  return `${firstSentence}。今回は${phrases.join('、')}を目当てに出かけると、心まで軽やかに満たされます。`;
+}
+
+/** 車・電車の旅で、海の向こう（フェリーが必要な陸塊）の市区町村を候補から外すフィルター */
+function buildAnchorFilter(originLandmass, transportMode) {
+  return (muni) =>
+    isReachableOverland(originLandmass, [landmassOfPref(muni.pref)], transportMode);
+}
+
+/**
+ * 方角・距離帯・気分・移動手段に合うおすすめスポットを絞り込む。
+ * 距離の許容幅は実在拠点（landAnchors）と同じく、距離帯の 0.65〜1.35 倍。
+ */
+function selectCuratedSpots({ origin, originLandmass, directionKey, opts }) {
+  const minKm = Math.max(10, opts.distanceBand.minKm * 0.65);
+  const maxKm = opts.distanceBand.maxKm * 1.35;
+  return CURATED_DESTINATIONS.map((spot) => ({
+    spot,
+    ...classifyPointDirection(origin.lat, origin.lng, spot.lat, spot.lng, opts.geoOptions),
+  })).filter(
+    (item) =>
+      item.directionKey === directionKey &&
+      item.distanceKm >= minKm &&
+      item.distanceKm <= maxKm &&
+      (opts.moods.length === 0 || item.spot.tags.some((t) => opts.moods.includes(t))) &&
+      isSpotReachable(item.spot, originLandmass, opts.transportMode)
+  );
+}
 
 /** 文字列または緯度経度から出発地・目的地を解決する */
 function resolveLocationArg({ query, lat, lng, fallbackDefault = true }) {
@@ -340,6 +394,8 @@ export function executeMcpTool(toolName, args = {}) {
 
     const sectors = buildDirectionSectors(origin.lat, origin.lng, opts.geoOptions);
     const sectorByKey = Object.fromEntries(sectors.map((s) => [s.key, s]));
+    const originLandmass = landmassAt(origin.lat, origin.lng);
+    const anchorFilter = buildAnchorFilter(originLandmass, opts.transportMode);
 
     const auspiciousDirections = evaluation.topDirections.map((dir) => {
       const sec = sectorByKey[dir.key];
@@ -348,26 +404,17 @@ export function executeMcpTool(toolName, args = {}) {
         origin.lng,
         sec,
         opts.distanceBand,
-        opts.geoOptions.lineType
+        opts.geoOptions.lineType,
+        3,
+        anchorFilter
       );
 
-      const matchingSpots = CURATED_DESTINATIONS.map((spot) => {
-        const c = classifyPointDirection(
-          origin.lat,
-          origin.lng,
-          spot.lat,
-          spot.lng,
-          opts.geoOptions
-        );
-        return { spot, ...c };
+      const matchingSpots = selectCuratedSpots({
+        origin,
+        originLandmass,
+        directionKey: dir.key,
+        opts,
       })
-        .filter(
-          (item) =>
-            item.directionKey === dir.key &&
-            item.distanceKm >= 10 &&
-            item.distanceKm <= opts.distanceBand.maxKm * 1.6 &&
-            (opts.moods.length === 0 || item.spot.tags.some((t) => opts.moods.includes(t)))
-        )
         .sort((a, b) => {
           const scoreA =
             (opts.transportMode === 'flight' && a.spot.airportFriendly ? 25 : 0) +
@@ -405,7 +452,7 @@ export function executeMcpTool(toolName, args = {}) {
         tier: dir.tier,
         badge: dir.badge,
         headline: dir.headline,
-        story: dir.story,
+        story: applyMoodFocusToStory(dir.story, opts.moods),
         azimuthRangeDeg: mcpStructuredPayload.auspiciousDirection.azimuthRangeDeg,
         hasLandAnchors: anchorRes.hasLandAnchors,
         seaOnlyNotice: anchorRes.seaOnlyNotice,
@@ -418,12 +465,15 @@ export function executeMcpTool(toolName, args = {}) {
       .filter((d) => d.tier === 'rest')
       .map((d) => ({ key: d.key, label: d.label, badge: d.badge, story: d.story }));
 
+    const neutralDirections = evaluation.directions
+      .filter((d) => d.tier === 'neutral')
+      .map((d) => ({ key: d.key, label: d.label, badge: d.badge, story: d.story }));
+
     const transportMeta = TRANSPORT_MODES[opts.transportMode];
 
     return {
       schema: 'kippo-trip.mcp-response.v2',
-      editorialToneGuidance:
-        '回答では専門的な占い用語や怖い漢字表現は一切使わず、女性向け旅行雑誌の編集者のようにワクワクする言葉づかいで提案してください。',
+      editorialToneGuidance: EDITORIAL_TONE_GUIDANCE,
       origin,
       travelDate: args.travelDate,
       tripStyle: opts.tripStyle,
@@ -436,7 +486,9 @@ export function executeMcpTool(toolName, args = {}) {
         subtitle: evaluation.person.travelTypeSubtitle,
         luckyMotifs: evaluation.person.luckyMotifs,
       },
+      directionCoverageNote: DIRECTION_COVERAGE_NOTE,
       auspiciousDirections,
+      neutralDirections,
       restDirections,
       allDirectionsResting: evaluation.allResting,
       // 全方位お休みの日は、前後の近い日付でおすすめ方位が出る日を提案材料として返す
@@ -454,7 +506,7 @@ export function executeMcpTool(toolName, args = {}) {
           '2. check_destination_direction (kippo-trip): 最終候補に選んだ3〜4スポットだけを対象に方角内であることを検算（ローカル無料）',
           '3. compute_routes: 出発地→第1スポット→最終スポット→帰路の主要区間を2〜3回以内で計算',
           '4. search_along_route (Pro利用時・車/船のみ): 往路または復路の1回だけに絞って寄り道スポットを1〜2件抽出',
-          '5. lookup_weather / pollen: 代表拠点エリアに対して1回だけ取得し、服装や屋内外アドバイスに反映',
+          '5. lookup_weather: 代表拠点エリアに対して1回だけ取得し、服装や屋内外アドバイスに反映（花粉が気になる季節は capabilities に "POLLEN" を加える。pollen という単独ツールはありません）',
         ],
         costOptimizationGuidance: {
           targetMaxMapsCalls: 8,
@@ -537,25 +589,23 @@ export function executeMcpTool(toolName, args = {}) {
     const opts = resolveOptions(args);
     const sectors = buildDirectionSectors(origin.lat, origin.lng, opts.geoOptions);
     const sector = sectors.find((s) => s.key === args.directionKey);
+    const originLandmass = landmassAt(origin.lat, origin.lng);
     const anchorRes = resolveLandAnchorsForSector(
       origin.lat,
       origin.lng,
       sector,
       opts.distanceBand,
-      opts.geoOptions.lineType
+      opts.geoOptions.lineType,
+      3,
+      buildAnchorFilter(originLandmass, opts.transportMode)
     );
 
-    const spots = CURATED_DESTINATIONS.map((spot) => ({
-      spot,
-      ...classifyPointDirection(origin.lat, origin.lng, spot.lat, spot.lng, opts.geoOptions),
-    }))
-      .filter(
-        (item) =>
-          item.directionKey === args.directionKey &&
-          item.distanceKm >= 10 &&
-          item.distanceKm <= opts.distanceBand.maxKm * 1.6 &&
-          (opts.moods.length === 0 || item.spot.tags.some((t) => opts.moods.includes(t)))
-      )
+    const spots = selectCuratedSpots({
+      origin,
+      originLandmass,
+      directionKey: args.directionKey,
+      opts,
+    })
       .sort((a, b) => a.distanceKm - b.distanceKm)
       .map((item) => ({
         name: item.spot.name,
@@ -600,7 +650,7 @@ export function buildMcpPromptResult(promptName, args = {}) {
         role: 'user',
         content: {
           type: 'text',
-          text: `あなたは女性向け旅行雑誌の編集者兼コンシェルジュです。以下の2ステップで、心ときめく開運ご褒美旅のしおりを作ってください。
+          text: `あなたは旅行雑誌の編集者兼コンシェルジュです。以下の2ステップで、心ときめく開運ご褒美旅のしおりを作ってください。
 
 Step 1: まず Kippo Trip MCP の \`get_auspicious_travel_plan\` ツールを、birthDate="${birthDate}", travelDate="${travelDate}", originQuery="${origin}", transportMode="${transportMode}" で呼び出し、正確な開運方角と海上回避済みの実在拠点座標を取得してください（方角や暦を推測で計算しないでください）。
 
