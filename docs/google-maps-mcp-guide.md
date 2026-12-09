@@ -9,7 +9,7 @@
 | MCPサーバー | 担当する役割 | 料金・リスク |
 | :--- | :--- | :--- |
 | **`kippo-trip`**（本リポジトリ） | 二十四節気・九星盤・磁北補正・大圏航路・海上回避した全国1,916自治体の拠点座標を**ハルシネーションゼロ**で算出 | **完全0円**（ローカル実行・外部通信ゼロ） |
-| **`maps-experience-agent-tools`**（Google公式） | `search_places` / `compute_routes` / `search_along_route` / `lookup_weather` / `pollen` で実在の神社・温泉・カフェ・移動時間・天気を取得 | **Maps Demo Key（クレカ不要・日次上限で自動停止）** または **Essentials 月10,000回無料枠** |
+| **`maps-experience-agent-tools`**（Google公式） | `search_places` / `compute_routes` / `search_along_route` / `lookup_weather`（花粉は `capabilities` に `POLLEN` を指定）で実在の神社・温泉・カフェ・移動時間・天気・花粉を取得 | **Maps Demo Key（クレカ不要・日次上限で自動停止）** または **Essentials 月10,000回無料枠** |
 
 ---
 

@@ -500,6 +500,7 @@ export const CURATED_DESTINATIONS = [
   },
   {
     id: 'sado_island',
+    remoteIsland: true, // 車・電車だけでは渡れない（フェリー・飛行機が必要）
     name: '佐渡島・宿根木',
     pref: '新潟県',
     lat: 38.0181,
@@ -522,6 +523,7 @@ export const CURATED_DESTINATIONS = [
   },
   {
     id: 'shodoshima',
+    remoteIsland: true, // 車・電車だけでは渡れない（フェリー・飛行機が必要）
     name: '小豆島・オリーブ公園',
     pref: '香川県',
     lat: 34.4797,
@@ -583,6 +585,7 @@ export const CURATED_DESTINATIONS = [
   },
   {
     id: 'goto_hirado',
+    remoteIsland: true, // 車・電車だけでは渡れない（フェリー・飛行機が必要）
     name: '五島列島・福江島',
     pref: '長崎県',
     lat: 32.6956,
@@ -629,6 +632,7 @@ export const CURATED_DESTINATIONS = [
   },
   {
     id: 'yakushima',
+    remoteIsland: true, // 車・電車だけでは渡れない（フェリー・飛行機が必要）
     name: '屋久島',
     pref: '鹿児島県',
     lat: 30.3899,
@@ -652,6 +656,7 @@ export const CURATED_DESTINATIONS = [
   },
   {
     id: 'miyakojima',
+    remoteIsland: true, // 車・電車だけでは渡れない（フェリー・飛行機が必要）
     name: '宮古島・伊良部島',
     pref: '沖縄県',
     lat: 24.79,
@@ -663,6 +668,7 @@ export const CURATED_DESTINATIONS = [
   },
   {
     id: 'ishigaki_miyakojima',
+    remoteIsland: true, // 車・電車だけでは渡れない（フェリー・飛行機が必要）
     name: '石垣島・竹富島',
     pref: '沖縄県',
     lat: 24.3444,
