@@ -5,6 +5,7 @@
 [![MCP Compatible](https://img.shields.io/badge/MCP-stdio%20%2B%20Google%20Maps%20MCP-876627.svg)](./docs/google-maps-mcp-guide.md)
 [![Accessibility](https://img.shields.io/badge/A11y-WCAG%20AAA%20%2F%20CUD-323a46.svg)](./tests/a11y.test.mjs)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-b84b39.svg)](https://osamun-tri-anchor.github.io/kippo-trip/)
+[![M8ven Score](https://m8ven.ai/badge/mcp/osamun-tri-anchor-kippo-trip-6knuau?v=459e863f80edaa8fb3bd78beab5a5883)](https://m8ven.ai/mcp/osamun-tri-anchor-kippo-trip-6knuau?s=readme)
 
 > **「次の休み、どこ行こう？」に心地よい追い風を。**  
 > 旅行雑誌をめくるような体験で吉方位エリアとご褒美旅プランが見つかる、**完全0円運営・外部依存ゼロ**のおでかけコンパス ＆ **Google Maps Platform 公式 MCP 連携サーバー**。
