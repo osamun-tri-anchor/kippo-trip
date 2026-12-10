@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-b84b39.svg)](./LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-18687a.svg)](./package.json)
-[![MCP Compatible](https://img.shields.io/badge/MCP-stdio%20%2B%20Google%20Maps%20MCP-876627.svg)](./docs/google-maps-mcp-guide.md)
+[![MCP Compatible](https://img.shields.io/badge/MCP-stdio%20%7C%20HTTP%20%2B%20Google%20Maps%20MCP-876627.svg)](./docs/google-maps-mcp-guide.md)
 [![Accessibility](https://img.shields.io/badge/A11y-WCAG%20AAA%20%2F%20CUD-323a46.svg)](./tests/a11y.test.mjs)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-b84b39.svg)](https://osamun-tri-anchor.github.io/kippo-trip/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/osamun-tri-anchor-kippo-trip-6knuau?v=459e863f80edaa8fb3bd78beab5a5883)](https://m8ven.ai/mcp/osamun-tri-anchor-kippo-trip-6knuau?s=readme)
@@ -69,6 +69,7 @@ Google 公式のホスト型 MCP サーバー（`https://mapstools.googleapis.co
 }
 ```
 
+* 🌐 **URL で公開する（Meta Muse などクラウドの AI 向け）**：Cloudflare Workers の無料プランに載せて、`https://…workers.dev/mcp` を登録するだけで使えます。受け取った生年月日・住所は保存しません → [docs/remote-mcp.md](./docs/remote-mcp.md)
 * 📖 **0円検証ガイド（クレカ不要 Maps Demo Key 対応）**：[docs/google-maps-mcp-guide.md](./docs/google-maps-mcp-guide.md)
 * 🌿 **実働デモ出力サンプル（東京→湯河原ドライブ特集）**：[docs/demo-yugawara-sample.md](./docs/demo-yugawara-sample.md)
 * 🧰 **提供 MCP ツール**：`resolve_japan_origin` / `get_auspicious_travel_plan` / `check_destination_direction` / `list_curated_spots_in_direction`（＋プロンプト `plan_lucky_weekend_trip`、Maps API 呼び出し省エネ最適化ガイド付き）
@@ -158,6 +159,7 @@ node bin/kippo-cli.mjs --birth 1997-05-15 --date 2026-12-12 --origin 今治 --tr
 - **Editorial & Accessible Web UI**: Zero-cost static web app (GSI Pale Map + OpenStreetMap + offline SVG fallback), CUD colorblind-safe palette with distinct line/hatch/dot textures & on-map pill labels (WCAG AAA verified), supporting Car / Transit / Flight (up to 2,200 km) / Ferry modes.
 - **School-Neutral Judgment Policy**: Not affiliated with any particular Kigaku school. Uses only rules shared across major schools (major taboo directions, element harmony, board weight Year > Month > Day); day trips are judged by the Day board (Month as secondary), overnight trips by the Month board (departure-day Day board as secondary). Where schools disagree, the cautious option is chosen. Intended for travel inspiration and entertainment.
 - **Zero-Dependency MCP Server (`mcp/server.mjs`)**: Standard stdio JSON-RPC 2.0 server with 4 deterministic tools (`resolve_japan_origin`, `get_auspicious_travel_plan`, `check_destination_direction`, `list_curated_spots_in_direction`) and built-in Maps API call-budget optimization guidance (`kippo-trip.maps-mcp-request.v2`).
+- **Remote MCP over Streamable HTTP (`worker/index.js`)**: The same tools can be deployed to Cloudflare Workers' free plan and registered by URL (`https://…workers.dev/mcp`) in cloud agents such as Meta Muse. Stateless, keyless, and no inputs are stored or logged. See [docs/remote-mcp.md](./docs/remote-mcp.md).
 
 ## 📄 License & Open Data Credits
 

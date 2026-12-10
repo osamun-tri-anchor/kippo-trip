@@ -6,7 +6,7 @@
  * 移動手段（車・船・電車・飛行機）に応じた Google Maps MCP / AIチャット用オーダーを生成する。
  */
 
-import { MOOD_TAGS, TRANSPORT_MODES } from '../src/core/destinations.js?v=4';
+import { MOOD_TAGS, TRANSPORT_MODES } from '../src/core/destinations.js';
 import {
   DIRECTION_EN,
   MOOD_EN,
