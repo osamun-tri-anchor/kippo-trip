@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.osamun-tri-anchor/kippo-trip",
+  "title": "Kippo Trip",
+  "description": "Weekend lucky-direction (Nine Star Ki) travel planner for Japan. Local calculation only, no API keys.",
+  "version": "0.3.0",
+  "websiteUrl": "https://osamun-tri-anchor.github.io/kippo-trip/",
+  "repository": {
+    "url": "https://github.com/osamun-tri-anchor/kippo-trip",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "kippo-trip",
+      "version": "0.3.0",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}
