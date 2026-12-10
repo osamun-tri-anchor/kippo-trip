@@ -251,6 +251,12 @@ export const MCP_TOOLS = [
         lng: { type: 'number', description: '経度（任意・指定時は最寄り自治体をローカル逆引き）' },
       },
     },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'get_auspicious_travel_plan',
@@ -295,6 +301,12 @@ export const MCP_TOOLS = [
       },
       required: ['birthDate', 'travelDate'],
     },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'check_destination_direction',
@@ -315,6 +327,12 @@ export const MCP_TOOLS = [
         compassPreset: { type: 'string', enum: ['traditional', 'map_intuitive'] },
       },
       required: ['birthDate', 'travelDate'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -341,6 +359,12 @@ export const MCP_TOOLS = [
         },
       },
       required: ['directionKey'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
 ];
