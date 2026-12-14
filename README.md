@@ -7,6 +7,13 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-b84b39.svg)](https://osamun-tri-anchor.github.io/kippo-trip/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/osamun-tri-anchor-kippo-trip-6knuau?v=459e863f80edaa8fb3bd78beab5a5883)](https://m8ven.ai/mcp/osamun-tri-anchor-kippo-trip-6knuau?s=readme)
 
+> **Kippo Trip** is a free, open-source weekend travel compass for Japan,
+> powered by deterministic Nine Star Ki (Kyusei Kigaku) calculation —
+> solar terms verified against Japan's national ephemeris, real towns in
+> every auspicious direction, zero dependencies, and an MCP server so AI
+> agents never have to guess a bearing.
+> 👉 Try it in your browser (no install): https://osamun-tri-anchor.github.io/kippo-trip/
+
 > **「次の休み、どこ行こう？」に心地よい追い風を。**  
 > 旅行雑誌をめくるような体験で吉方位エリアとご褒美旅プランが見つかる、**完全0円運営・外部依存ゼロ**のおでかけコンパス ＆ **Google Maps Platform 公式 MCP 連携サーバー**。
 >
